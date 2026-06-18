@@ -1,6 +1,5 @@
 import streamlit as st                            # For Web Interface (Front-End)
 from pdfminer.high_level import extract_text      # To Extract Text from Resume PDF
-from sentence_transformers import SentenceTransformer      # To generate Embeddings of text
 from sklearn.metrics.pairwise import cosine_similarity     # To get Similarity Score of Resume and Job Description
 from groq import Groq                             # API to use LLM's
 import re                                         # To perform Regular Expression Functions
@@ -45,8 +44,13 @@ def extract_pdf_text(uploaded_file):
 
 
 # Function to calculate similarity 
+@st.cache_resource
+def load_ats_model():
+    from sentence_transformers import SentenceTransformer
+    return SentenceTransformer('sentence-transformers/all-mpnet-base-v2')
+
 def calculate_similarity_bert(text1, text2):
-    ats_model = SentenceTransformer('sentence-transformers/all-mpnet-base-v2')      # Use BERT or SBERT or any model you want
+    ats_model = load_ats_model()      # Use BERT or SBERT or any model you want
     # Encode the texts directly to embeddings
     embeddings1 = ats_model.encode([text1])
     embeddings2 = ats_model.encode([text2])
@@ -140,19 +144,19 @@ if st.session_state.form_submitted:
     col1,col2 = st.columns(2,border=True)
     with col1:
         st.write("Few ATS uses this score to shortlist candidates, Similarity Score:")
-        st.subheader(str(ats_score))
+        st.subheader(f"{ats_score * 100:.2f} %")
 
     # Call the function to get the Analysis Report from LLM (Groq)
     report = get_report(st.session_state.resume,st.session_state.job_desc)
 
     # Calculate the Average Score from the LLM Report
     report_scores = extract_scores(report)                 # Example : [3/5, 4/5, 5/5,...]
-    avg_score = sum(report_scores) / (5*len(report_scores))  # Example: 2.4
+    avg_score = sum(report_scores) / (5*len(report_scores)) if report_scores else 0
 
 
     with col2:
         st.write("Total Average score according to our AI report:")
-        st.subheader(str(avg_score))
+        st.subheader(f"{avg_score * 100:.2f} %")
     score_place.success("Scores generated successfully!")
 
 
