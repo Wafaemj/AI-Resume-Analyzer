@@ -1,0 +1,9 @@
+.venv
+myenv
+__pycache__
+.pytest_cache
+.git
+.env
+*.pyc
+storage/
+tests/parser_validation/validation_dataset/

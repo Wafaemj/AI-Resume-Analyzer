@@ -1,0 +1,128 @@
+Created At: 2026-06-29T08:30:47Z
+Completed At: 2026-06-29T08:30:47Z
+File Path: `file:///c:/Users/HP%20EliteBook%20640%20G9/Desktop/AI-Resume-Analyzer/n8n_cv_workflow.json`
+Total Lines: 553
+Total Bytes: 22606
+Showing lines 1 to 553
+The following code has been modified to include a line number before every line, in the format: <line_number>: <original_line>. Please note that any changes targeting the original code should remove the line number, colon, and leading space.
+1: {
+2:   "id": "1",
+3:   "active": false,
+4:   "name": "Gmail CV Ingestion Workflow",
+5:   "nodes": [
+6:     {
+7:       "parameters": {
+8:         "pollTimes": {
+9:           "item": [
+10:             {
+11:               "mode": "everyMinute"
+12:             }
+13:           ]
+14:         },
+15:         "filters": {},
+16:         "options": {
+17:           "downloadAttachments": true
+18:         }
+19:       },
+20:       "id": "node-gmail-trigger",
+21:       "name": "Gmail Trigger",
+22:       "type": "n8n-nodes-base.gmailTrigger",
+23:       "typeVersion": 1,
+24:       "position": [240, 300],
+25:       "credentials": {
+26:         "gmailOAuth2": {
+27:           "id": "gmail-oauth2-credential",
+28:           "name": "Gmail OAuth2"
+29:         }
+30:       }
+31:     },
+32:     {
+33:       "parameters": {
+34:         "jsCode": "// Extract and normalize email metadata while preserving attachments/binary files\n\nconst inputItem = $input.first();\nconst email = inputItem.json || {};\nconst binary = inputItem.binary || {};\n\n// Debug\nconst availableFields = Object.keys(email);\nconst binaryFields = Object.keys(binary);\n\n// Helpers for header extraction from Gmail API payload headers array\nconst getHeader = (headers, name) => {\n  if (!Array.isArray(headers)) return '';\n  const found = headers.find(h => h && h.name && h.name.toLowerCase() === name.toLowerCase());\n  return found ? found.value : '';\n};\n\nconst headers = email.payload?.headers || email.headers || [];\n\nconst subject = email.subject || getHeader(headers, 'subject') || '';\nconst fromRaw
+<truncated 21723 bytes>
+EIVED)": {
+470:       "main": [
+471:         [
+472:           {
+473:             "node": "Prepare FastAPI Call",
+474:             "type": "main",
+475:             "index": 0
+476:           }
+477:         ]
+478:       ]
+479:     },
+480:     "Prepare FastAPI Call": {
+481:       "main": [
+482:         [
+483:           {
+484:             "node": "POST to FastAPI /v1/ingest-cv",
+485:             "type": "main",
+486:             "index": 0
+487:           }
+488:         ]
+489:       ]
+490:     },
+491:     "POST to FastAPI /v1/ingest-cv": {
+492:       "main": [
+493:         [
+494:           {
+495:             "node": "FastAPI Response OK?",
+496:             "type": "main",
+497:             "index": 0
+498:           }
+499:         ]
+500:       ]
+501:     },
+502:     "FastAPI Response OK?": {
+503:       "main": [
+504:         [
+505:           {
+506:             "node": "Prepare Success Update",
+507:             "type": "main",
+508:             "index": 0
+509:           }
+510:         ],
+511:         [
+512:           {
+513:             "node": "Prepare Failure Update",
+514:             "type": "main",
+515:             "index": 0
+516:           }
+517:         ]
+518:       ]
+519:     },
+520:     "Prepare Success Update": {
+521:       "main": [
+522:         [
+523:           {
+524:             "node": "UPDATE Supabase (STORED)",
+525:             "type": "main",
+526:             "index": 0
+527:           }
+528:         ]
+529:       ]
+530:     },
+531:     "Prepare Failure Update": {
+532:       "main": [
+533:         [
+534:           {
+535:             "node": "UPDATE Supabase (FAILED)",
+536:             "type": "main",
+537:             "index": 0
+538:           }
+539:         ]
+540:       ]
+541:     }
+542:   },
+543:   "pinData": {},
+544:   "settings": {
+545:     "executionOrder": "v1"
+546:   },
+547:   "staticData": null,
+548:   "tags": [],
+549:   "triggerCount": 1,
+550:   "updatedAt": "2026-06-26T09:28:00.000Z",
+551:   "versionId": "1"
+552: }
+553: 
+The above content shows the entire, complete file contents of the requested file.

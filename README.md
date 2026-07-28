@@ -1,6 +1,6 @@
 # Hello
-# AI Resume Analyzer 📝
-The AI Resume Analyzer is an intelligent web-based tool designed to help job seekers evaluate and enhance their resumes by comparing them directly against a specific job description. Leveraging advanced AI models, this tool simulates how Applicant Tracking Systems (ATS) and recruiters assess your resume for relevance, alignment, and suitability for a role. Completely in a single Python file.
+# AI Resume Analyzer API 📝
+The AI Resume Analyzer is an intelligent API designed to help job seekers evaluate and enhance their resumes by comparing them directly against a specific job description. Leveraging advanced AI models, this tool simulates how Applicant Tracking Systems (ATS) and recruiters assess your resume for relevance, alignment, and suitability for a role. Completely in a single Python file.
 
 Watch our [Youtube Tutorial](https://youtu.be/XfoHr9GivCs) for a Demo and detailed explanation of installation steps and code.
 
@@ -73,23 +73,47 @@ Create a .env file in the root directory and add your Groq API key from [Groq](h
 GROQ_API_KEY=your_groq_api_key_here
 ```
 
-### 5️⃣ Run the Streamlit App
-Launch the app locally using Streamlit:
+### 5️⃣ Run the FastAPI API
+Launch the API locally using Uvicorn:
+```bash
+python -m uvicorn api:app --reload
 ```
-streamlit run main.py
+
+### 6️⃣ Open Swagger API Documentation
+Once the API starts, open your browser and go to:
 ```
-### 6️⃣ Open in Browser
-Once the app starts, it will automatically open in your default web browser at:
-```
-http://localhost:8501
+http://localhost:8000/docs
 ```
 ---
 ✅ Now you’re all set!
-Upload a resume, paste a job description, and let the AI analyze your resume for job-fit and provide suggestions. 
+Use the interactive Swagger UI (or tools like Postman/cURL) to call `/v1/score_candidate` to analyze a resume. 
+
+## 🐳 Running with Docker
+
+You can also run the FastAPI application inside Docker using Docker Compose.
+
+### 1️⃣ Build the Docker image
+```bash
+docker compose build
+```
+
+### 2️⃣ Start the container in background
+```bash
+docker compose up -d
+```
+
+### 3️⃣ View application logs
+```bash
+docker compose logs -f api
+```
+
+### 4️⃣ Test the API
+- **Health Check**: [http://localhost:8000/health](http://localhost:8000/health)
+- **API Documentation**: [http://localhost:8000/docs](http://localhost:8000/docs)
 
 ## Possible Changes you may want to make:
 
-- Change the prompt in main.py file to get the results in the way you want.
+- Change the prompt in api.py file to get the results in the way you want.
 - Embedding Model is "sentence-transformers/all-mpnet-base-v2" ,Change to the model you desire (Ex: BERT, SBERT,etc)
 - Currently using Groq API and LLM model is "llama-3.3-70b-versatile", Change is model is removed or use other API's like OpenAI-GPT-4o model.
 - Change the Title, Labels and other names and display formats according to your liking.

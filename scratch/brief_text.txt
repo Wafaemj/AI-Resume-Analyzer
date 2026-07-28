@@ -1,0 +1,2019 @@
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+MERCURE PULSE HR 
+
+Suite RH Intelligente – Marché Marocain 
+
+BRIEF STAGIAIRE 1 
+Volet : Sourcing, Intelligence Artificielle & Gestion des 
+Entretiens 
+Besoin de recrutement · Formulaire intelligent · Génération d'offres · Publication multicanal · Parsing 
+CV · Scoring · Planification entretiens · Analyse IA · Analytics · API Odoo · Aide à la décision 
+
+Projet 
+
+Volet 
+
+Durée 
+
+Stack 
+
+Mercure Pulse HR – Suite RH marocaine sur Odoo 
+
+Sourcing · IA copilote RH · Entretiens intelligents · Aide à la décision 
+
+21 semaines · 3 sprints  
+
+Python · spaCy · Hugging Face · scikit-learn · FastAPI · Whisper · LLM APIs · 
+Docker 
+
+Document 
+
+Brief détaillé – usage exclusif Stagiaire 1 · Confidentiel Mercure IT · 2026 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 1 
+
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+1. Contexte du projet et ta mission 
+
+Mercure Pulse HR est une suite RH marocaine construite sur Odoo. Elle couvre l'intégralité du cycle de 
+recrutement — de l'identification du besoin jusqu'à la décision finale d'embauche — en passant par la 
+génération des offres, la collecte et l'analyse automatique des CVs, la planification des entretiens et leur 
+analyse par IA. 
+
+Le produit repose sur trois piliers différenciants : 
+
+•  Un moteur de sourcing et de recrutement intelligent, de bout en bout (ton volet). 
+•  Une couche ERP RH structurée et conforme au contexte marocain (volet Stagiaire 2). 
+•  Un tableau de bord data permettant à la direction de piloter ses RH par la donnée. 
+
+Ta mission : Concevoir et livrer le cerveau IA de Mercure Pulse HR — depuis l'identification 
+du besoin jusqu'à l'aide à la décision finale, en couvrant la génération d'offres, la publication 
+multicanale, la collecte et l'analyse automatique des CVs, la planification et l'analyse IA des 
+entretiens, le tableau de bord Talent Value Analytics, et l'exposition de tous les services via 
+API Odoo sécurisée. 
+
+Le cycle complet que tu vas construire 
+
+[ Besoin ] → [ Formulaire ] → [ Génération offre ] → [ Publication ] → [ CVs ] → [ Scoring ] → [ 
+Entretiens ] → [ Analyse IA ] → [ Analytics ] → [ API Odoo ] → [ Décision ] 
+
+Besoin de 
+recrutement 
+
+Formulaire 
+intelligent 
+
+Le recruteur identifie un poste à pourvoir. Le système l'aide à structurer et redéfinir ce 
+besoin grâce à l'IA. 
+
+Saisie des critères du poste → l'IA enrichit, complète et reformule le besoin pour en faire 
+un brief exploitable. 
+
+Génération d'offre 
+
+LLM génère la fiche de poste, l'offre longue, l'offre courte, les posts LinkedIn/Indeed — 
+en français et en arabe. 
+
+Publication 
+multicanal 
+
+Diffusion adaptée par plateforme (LinkedIn, Indeed, Rekrute, Anapec) avec tracking 
+UTM. 
+
+Collecte & stockage 
+CVs 
+
+Ingestion automatique depuis toutes sources (email, web, upload). Stockage sécurisé, 
+parsing, déduplication. 
+
+Scoring & shortlist 
+
+Chaque CV est scoré vs le besoin. Shortlist automatique avec pourcentage de match 
+par critère. 
+
+Planification 
+entretiens 
+
+L'IA propose le nombre d'entretiens, leur format, les créneaux et l'ordre des candidats. 
+
+Analyse IA des 
+entretiens 
+
+Enregistrement (si visio/téléphone), transcription, analyse des réponses, notation par 
+critère. 
+
+Analytics & TVS 
+
+Talent Value Score · KPIs recrutement · alertes prédictives (risque de départ, sous-
+performance). 
+
+API Odoo 
+
+Tous les services exposés via FastAPI · documentés Swagger · sécurisés par API key. 
+
+Aide à la décision 
+
+Synthèse comparative des candidats, recommandation motivée, fiche de décision pour 
+le recruteur. 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 2 
+
+ 
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+2. Architecture de ton volet 
+
+Ton volet est un ensemble de microservices IA indépendants, exposés via une API REST FastAPI, 
+consommés par Odoo (géré par le Stagiaire 2). L'architecture est modulaire, dockerisée et documentée. 
+
+Modules techniques à livrer 
+
+Module 
+
+Rôle & Description 
+
+mercure_ia_need 
+
+mercure_ia_generator 
+
+mercure_ia_publisher 
+
+mercure_ia_cv_store 
+
+mercure_ia_parser 
+
+mercure_ia_scorer 
+
+mercure_ia_interview 
+
+mercure_ia_analysis 
+
+mercure_ia_api 
+
+mercure_ia_analytics 
+
+Formulaire besoin de recrutement · enrichissement 
+IA · validation recruteur 
+
+Génération IA d'offres multi-formats · multi-tons · 
+bilingue FR/AR 
+
+Adaptation & publication multicanal (LinkedIn, 
+Indeed, Rekrute, Anapec) · tracking UTM 
+
+Ingestion automatique des CVs · stockage sécurisé 
+· déduplication · base candidats 
+
+Parsing CV multiformat · extraction d'entités · 
+normalisation · OCR arabe/français 
+
+Scoring candidat vs besoin · % de match par critère 
+· shortlist · score explicable 
+
+Sprint 
+
+Sprint 1–2 
+
+Sprint 2 
+
+Sprint 2 
+
+Sprint 2 
+
+Sprint 2 
+
+Sprint 2 
+
+Planification entretiens · format/nombre/questions · 
+intégration agenda 
+
+Sprint 2–3 
+
+Transcription Whisper · analyse réponses · notation 
+IA par critère · fiche décision 
+
+API Odoo : Tous les services exposés via FastAPI · 
+documentés Swagger · sécurisés par API key 
+
+Analytics : Talent Value Score · KPIs recrutement · 
+alertes prédictives (risque de départ, sous-
+performance) 
+
+Sprint 3 
+
+Sprint 2 
+
+Sprint 3 
+
+⚡ Deux modules prioritaires à traiter avec soin particulier : • mercure_ia_api : interface 
+critique entre ton volet IA et l'ERP Odoo du Stagiaire 2 — tout changement d'endpoint doit 
+être communiqué immédiatement. • mercure_ia_analytics : pilier décisionnel du produit — le 
+Talent Value Score et les alertes prédictives sont des différenciateurs majeurs du produit. 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 3 
+
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+3. Tâches détaillées par sprint 
+
+Chaque tâche est une carte Jira/Trello avec critère d'acceptation et livrable attendu. Statut mis à jour chaque 
+vendredi soir. 
+
+Sprint 1 — Fondations (Semaines 1 à 6) 
+
+Objectif : poser les bases techniques, définir les architectures, préparer les données, 
+implémenter le module de besoin de recrutement. Démo de fin de sprint : le formulaire besoin 
+fonctionne et enrichit le besoin via IA. 
+
+N° 
+
+Tâche 
+
+Description détaillée 
+
+M1.1 
+
+Benchmark 
+parsing CV 
+
+M1.2 
+
+Architecture 
+pipeline 
+complet 
+
+M1.3 
+
+Schéma JSON 
+unifié 
+
+M1.4 
+
+Module besoin 
+de recrutement 
+
+M1.5 
+
+Dataset & 
+environnement 
+Docker 
+
+Tester et comparer 3 approches : (1) 
+pyresparser/Resume-Parser, (2) 
+spaCy NER fine-tuné, (3) Hugging 
+Face CamemBERT/AraBERT. 
+Évaluer sur 20 CVs marocains mix 
+français/arabe. Documenter 
+forces/limites. Recommander 
+l'approche finale avec justification. 
+
+Définir l'architecture complète du 
+système de bout en bout : Besoin → 
+Offre → CVs → Scoring → 
+Entretiens → Analyse → Analytics → 
+API Odoo → Décision. Schéma 
+Mermaid ou draw.io, choix de 
+librairies, formats JSON d'échange 
+(ADR). 
+
+Définir les 3 schémas JSON 
+centraux : (1) 
+job_need_schema.json, (2) 
+candidate_schema.json, (3) 
+interview_schema.json. Coordination 
+obligatoire avec Stagiaire 2. Ces 
+schémas sont les contrats d'interface 
+entre les deux volets. 
+
+Développer le formulaire de saisie du 
+besoin. L'IA : (1) détecte les 
+incohérences, (2) propose des 
+reformulations, (3) suggère des 
+compétences manquantes, (4) 
+évalue la faisabilité sur le marché 
+marocain. Validation humaine 
+obligatoire avant génération. 
+
+Collecter 200+ CVs anonymisés 
+représentatifs du marché marocain. 
+Mettre en place l'annotation. 
+Déployer le docker-compose.yml 
+complet du volet IA. Documenter 
+l'installation en 3 commandes. 
+
+Stack / 
+Outils 
+
+spaCy, 
+Hugging Face, 
+pdfplumber 
+
+Livrable 
+
+Semaine 
+
+Rapport 
+benchmark MD 
+
+S1–S2 
+
+draw.io, 
+Markdown, 
+FastAPI 
+
+Schéma + 
+ADR.md 
+
+S1–S2 
+
+JSON 
+Schema, Git 
+
+3 schémas JSON 
+validés 
+
+S3 
+
+LLM API, 
+FastAPI, 
+Pydantic 
+
+Module need + 
+/v1/analyze-need 
+
+S3–S6 
+
+Docker, 
+pandas, Label 
+Studio 
+
+docker-
+compose.yml + 
+dataset 
+
+S3–S6 
+
+Sprint 2 — Moteur IA principal (Semaines 7 à 11) 
+
+Objectif : pipeline IA fonctionnel de bout en bout. Du formulaire besoin jusqu'au scoring des 
+CVs. Démo interne obligatoire en fin de sprint avec un scénario complet : besoin → offre → 
+CVs scorés. 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 4 
+
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+N° 
+
+Tâche 
+
+Description détaillée 
+
+Stack / Outils 
+
+Livrable 
+
+Semaine 
+
+M2.1 
+
+Génération IA 
+d'offres 
+
+M2.2 
+
+Publication 
+multicanal 
+
+M2.3 
+
+Ingestion & 
+stockage CVs 
+
+M2.4 
+
+Parser CV 
+multiformat 
+
+M2.5 
+
+Scoring 
+candidat & % 
+de match 
+
+M2.6 
+
+Résumé IA & 
+déduplication 
+
+M2.7 
+
+API FastAPI 
+complète — 
+API Odoo 
+
+À partir du besoin validé, générer 
+via LLM : fiche de poste 
+structurée, offre longue, offre 
+courte (800 signes max), post 
+LinkedIn avec émojis/hashtags, 
+tweet. 3 tons : corporate, attractif, 
+technique. Bilingue FR/AR. 
+Interface : Appliquer / Modifier / 
+Regénérer. 
+
+Adapter et publier l'offre via APIs : 
+LinkedIn Jobs (OAuth 2.0), 
+Indeed XML feed, Rekrute.com, 
+Anapec. Chaque publication 
+génère un lien UTM tracké. 
+Gestion des erreurs, retry 
+exponentiel. Dépublication 
+automatique à expiration. 
+
+Pipeline complet : email IMAP, 
+formulaire web (webhook), upload 
+manuel, LinkedIn Easy Apply. 
+Pour chaque CV : validation → 
+stockage S3/MinIO 
+({job_id}/{uuid}/{filename}) → 
+parsing async (Celery) → 
+déduplication → création fiche 
+Odoo → notification recruteur. 
+
+Parsing : PDF (pdfplumber), 
+DOCX (python-docx), 
+images/scans (pytesseract OCR). 
+Extraire : identité, formations, 
+expériences, compétences, 
+langues, certifications. Normaliser 
+dates, titres, niveaux. Gérer FR et 
+AR. Ne jamais planter sur un CV 
+mal formaté. 
+
+Moteur de scoring : matching 
+compétences (TF-IDF / sentence-
+transformers), expérience, 
+formation, langues, bonus 
+contextuels. Produire : score 0–
+100, % par critère, compétences 
+présentes/manquantes, 
+justification LLM, flag shortlist si 
+score > seuil configurable. SHAP 
+pour explicabilité. 
+
+Générer un résumé candidat de 
+3–5 lignes (points forts, points 
+d'attention). Déduplication : 
+fingerprinting email+téléphone + 
+similarité textuelle. Si doublon : 
+notifier recruteur, proposer fusion 
+— ne jamais créer de doublon 
+silencieux. 
+
+Exposer tous les services IA via 
+API REST. API Odoo : Tous les 
+services exposés via FastAPI · 
+documentés Swagger (auto-
+généré + collection Postman 
+exportée) · sécurisés par API key 
+(header X-API-Key obligatoire). 
+Tests d'intégration de chaque 
+endpoint. 
+
+LLM API (GPT-
+4o/Mistral), FastAPI 
+
+S7–S9 
+
+Module 
+generator + 
+/v1/generate-
+offer 
+
+LinkedIn API, Indeed 
+XML, Celery 
+
+Module 
+publisher + 
+/v1/publish-offer 
+
+S7–S9 
+
+IMAP, S3/MinIO, 
+Celery, FastAPI 
+
+Module 
+cv_store + 
+/v1/ingest-cv 
+
+S9–S11 
+
+spaCy/HuggingFace, 
+pdfplumber, 
+pytesseract 
+
+Module parser 
++ tests 
+
+S9–S11 
+
+scikit-learn, SHAP, 
+sentence-
+transformers 
+
+Module scorer + 
+/v1/score-
+candidate 
+
+S9–S11 
+
+LLM API, 
+fuzzywuzzy, TF-IDF 
+
+S9–S11 
+
+Endpoints 
+/v1/summarize 
++ 
+/v1/deduplicate 
+
+FastAPI, Pydantic, 
+Swagger UI 
+
+S9–S11 
+
+API 
+documentée + 
+collection 
+Postman 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 5 
+
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+Sprint 3 — Entretiens IA, Analytics & Finalisation (Semaines 12 à 16) 
+
+Objectif : livrer le module complet de gestion des entretiens avec analyse IA, le dashboard 
+Talent Value Analytics avec alertes prédictives, les tests et la documentation. Démo finale 
+avec scénario de bout en bout. 
+
+N° 
+
+Tâche 
+
+Description détaillée 
+
+Stack / Outils  Livrable 
+
+M3.1 
+
+Planification 
+intelligente des 
+entretiens 
+
+M3.2 
+
+Questions 
+d'entretien par 
+profil 
+
+M3.3 
+
+Gestion des 
+formats 
+d'entretien 
+
+M3.4 
+
+Transcription & 
+analyse IA des 
+entretiens 
+
+M3.5 
+
+Notation par 
+critère & aide à 
+la décision 
+
+M3.6 
+
+Analytics : 
+Talent Value 
+Score & alertes 
+prédictives 
+
+L'IA propose : (1) nombre 
+d'entretiens recommandé par 
+candidat (1 à 3 selon score), (2) 
+format optimal 
+(visio/téléphone/présentiel), (3) 
+créneaux (Google Calendar / 
+Outlook), (4) ordre de passage, (5) 
+invitations automatiques avec liens 
+(Zoom/Teams/Meet/Twilio). 
+
+Générer via LLM un guide 
+personnalisé : questions techniques 
+adaptées au CV + poste, questions 
+comportementales STAR ciblant les 
+compétences manquantes, 
+questions de mise en situation, 
+questions de contrôle CV. Structuré 
+par durée (30, 45, 60 min). Critères 
+de notation 0–5 suggérés. 
+
+Visioconférence : lien 
+Zoom/Teams/Meet + option 
+enregistrement (consentement 
+obligatoire). Téléphone : numéro de 
+conférence + enregistrement 
+optionnel (Twilio). Présentiel : 
+invitation avec adresse + 
+instructions. Chaque format génère 
+un événement Odoo lié au candidat 
+et au poste. 
+
+Pour les entretiens enregistrés : (1) 
+récupérer l'enregistrement, (2) 
+transcrire avec Whisper → texte par 
+intervenant avec timestamps, (3) 
+analyser les réponses par LLM : 
+pertinence, exemples concrets, 
+clarté, maîtrise technique, 
+comportement, (4) noter 0–10 par 
+critère, (5) résumé 5–10 lignes. 
+
+Fiche de décision finale : score CV 
++ score entretien → score 
+composite pondéré, tableau de 
+comparaison candidats shortlistés, 
+visualisation radar des 
+compétences, recommandation IA 
+motivée avec points de vigilance. 
+Options : Retenir / Refuser / Attente 
+/ 2e entretien. La décision appartient 
+toujours au recruteur. 
+
+Concevoir le TVS : qualité 
+d'embauche (évaluation à 3 mois vs 
+critères de succès), stabilité, 
+performance, coût inversé. 
+Dashboard : time-to-hire, taux de 
+conversion pipeline, coût par 
+embauche, ROI par source, TVS 
+par employé, qualité d'embauche à 
+3 et 6 mois. Alertes prédictives : 
+risque de départ collaborateur 
+(LSTM), risque de sous-
+
+Google 
+Calendar API, 
+Zoom API, 
+Teams API 
+
+Module 
+interview_plan + 
+/v1/plan-
+interviews 
+
+Semaine 
+
+S12–S13 
+
+LLM API (GPT-
+4o/Mistral), 
+FastAPI 
+
+Endpoint 
+/v1/generate-
+interview-guide 
+
+S12–S13 
+
+Zoom API, 
+Teams API, 
+Twilio, Google 
+Meet 
+
+Module 
+interview_format 
++ /v1/create-
+interview 
+
+S12–S13 
+
+Whisper API, 
+LLM API, 
+pyaudio, 
+FastAPI 
+
+Module 
+interview_analysis 
++ /v1/analyze-
+interview 
+
+S14–S16 
+
+Python, 
+Chart.js/Plotly, 
+LLM API 
+
+Module decision + 
+/v1/decision-
+summary 
+
+S14–S16 
+
+pandas, 
+Chart.js/Plotly, 
+scikit-learn, 
+LSTM 
+
+Dashboard TVS + 
+/v1/analytics/* 
+
+S14–S16 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 6 
+
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+M3.7 
+
+Tests, 
+documentation 
+& rapport de 
+stage 
+
+performance détecté via TVS, 
+candidat bloqué, poste inactif trop 
+longtemps. 
+
+Tests unitaires de chaque module (≥ 
+70% couverture, pytest-cov). Tests 
+d'intégration de chaque endpoint 
+API. Documentation complète : 
+architecture, guide install, Swagger 
+exporté, performances modèles, 
+ADR. Rapport de stage structuré. 
+Démo finale 20 min avec scénario 
+bout en bout. 
+
+pytest, pytest-
+cov, httpx, 
+MkDocs 
+
+Docs complètes + 
+rapport + démo 
+
+S14–S16 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 7 
+
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+4. Spécifications techniques détaillées 
+
+4.1 Module : Identification et enrichissement du besoin 
+
+Point de départ de tout le cycle. Le recruteur remplit un formulaire et l'IA enrichit ce besoin avant de générer 
+l'offre. 
+
+Champs obligatoires : titre du poste · département · manager · type de contrat (CDI, CDD, 
+Stage, Freelance) · date de démarrage · nombre de postes · localisation + télétravail · niveau 
+d'expérience requis · niveau de formation · compétences must-have et nice-to-have · langues 
+requises + niveau. 
+
+Ce que l'IA fait avec le formulaire : 
+
+•  Détection d'incohérences : expérience requise incompatible avec le niveau de formation, titre de poste 
+
+ambigu. 
+
+•  Enrichissement des compétences : suggestion de compétences fréquemment associées au profil sur le 
+
+marché marocain. 
+
+•  Évaluation de la tension marché : estimation de la difficulté à recruter ce profil (rare / compétitif / 
+
+abondant). 
+
+•  Reformulation du besoin : proposition d'une version améliorée du titre et des critères. 
+•  Validation finale obligatoire : aucune offre n'est générée sans validation explicite du recruteur. 
+
+4.2 Module : Génération d'offres 
+
+Une fois le besoin validé, l'IA génère automatiquement tous les contenus nécessaires à la publication. 
+
+Sorties générées : 
+
+• 
+
+Fiche de poste complète : missions · responsabilités · livrables · KPIs · compétences must-have / nice-to-
+have · conditions. 
+
+•  Offre longue (site carrière) : version orientée candidat, sans contrainte de longueur. 
+•  Offre courte (job boards) : 800 signes max · accroche forte · compétences clés · call-to-action. 
+•  Post LinkedIn : format natif avec émojis et hashtags sectoriels · 1 300 signes max. 
+•  Version arabe : traduction et adaptation culturelle. 
+• 
+
+3 tons configurables : Corporate · Attractif/Moderne · Technique. 
+
+Interface de validation humaine — obligatoire : 
+
+•  Aucune publication ne se déclenche sans validation explicite du recruteur. 
+•  Options : Appliquer · Modifier (éditeur inline) · Regénérer · Changer de ton · Adapter au canal. 
+•  Historique des versions générées (V1, V2…) pour permettre de revenir en arrière. 
+
+4.3 Module : Publication multicanal 
+
+Plateforme 
+
+LinkedIn Jobs 
+
+Indeed 
+
+Limite 
+texte 
+
+2 000 
+car. 
+
+Pas de 
+limite 
+
+Méthode 
+
+Champs spécifiques 
+
+LinkedIn Jobs API (OAuth 
+2.0) 
+
+company_id, job_function, seniority_level, 
+employment_type, remote_allowed 
+
+Flux XML Indeed Employer 
+
+job_reference, category, salary_range, 
+application_url 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 8 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+Rekrute.com 
+
+Variable 
+
+API REST ou scraping 
+guidé 
+
+secteur, type_contrat, niveau_etudes, 
+experience 
+
+Anapec 
+
+Variable 
+
+Export XML / formulaire 
+
+code_metier, region, diplome_requis 
+
+Site carrière 
+
+Illimité 
+
+Webhook Odoo → site 
+web 
+
+slug URL, balises SEO, schema.org 
+JobPosting 
+
+Tracking UTM : utm_source=linkedin|indeed|rekrute|anapec · utm_medium=job_board · 
+utm_campaign={job_id}. Ces données alimentent les KPIs ROI par source dans le module Analytics. 
+
+4.4 Module : Collecte & stockage automatique des CVs 
+
+Sources d'ingestion : 
+
+•  Email IMAP : polling toutes les X minutes d'une boîte dédiée. Détection pièces jointes PDF/DOCX. 
+Formulaire web : webhook POST depuis le site carrière. Réception fichier + données candidat. 
+• 
+•  Upload manuel RH : endpoint POST /v1/ingest-cv · upload en lot (zip de CVs) supporté. 
+LinkedIn Easy Apply : webhook ou récupération périodique via l'API LinkedIn Recruiter. 
+• 
+
+Pipeline de traitement automatique (6 étapes) : 
+
+•  Réception + validation format (PDF, DOCX, image) → rejet avec message si non supporté. 
+•  Stockage sécurisé dans bucket (S3/MinIO) avec clé unique {job_id}/{uuid}/{filename}. 
+•  Déclenchement asynchrone du parsing (Celery) → extraction entités → JSON candidat. 
+•  Vérification doublon → si détecté : notifier recruteur, proposer fusion, ne jamais créer de doublon 
+
+silencieux. 
+
+•  Création automatique fiche candidat dans Odoo via API Stagiaire 2. 
+•  Notification recruteur : email + notif Odoo avec résumé IA et score préliminaire. 
+
+4.5 Module : Scoring et % de match par critère 
+
+Dimension 
+
+Matching compétences 
+techniques 
+
+Niveau d'expérience 
+
+Niveau de formation 
+
+Poids 
+
+40% 
+
+25% 
+
+15% 
+
+Compétences linguistiques 
+
+10% 
+
+Bonus contextuels 
+
+10% 
+
+Méthode de calcul 
+
+Similarité cosinus entre vecteurs de compétences (TF-IDF ou 
+sentence-transformers) 
+
+Comparaison années requises vs détectées · pénalité sur-
+qualification si activé 
+
+Score ordinal : Bac=1, Licence=2, Master/Ingénieur=3, 
+Doctorat=4 
+
+Matching langues requises vs détectées · pondération par 
+niveau 
+
+Secteur similaire, certifications spécifiques, mobilité 
+géographique 
+
+Ce que le recruteur voit pour chaque candidat : 
+
+•  Score global 0–100 avec badge couleur : Vert ≥ 70 · Orange 50–69 · Rouge < 50. 
+•  % de match détaillé par critère : Compétences 85% · Expérience 70% · Formation 100% · Langues 90%. 
+Liste des compétences présentes ✓ / manquantes ✗ par rapport au besoin. 
+• 
+Justification en langage naturel générée par LLM (2–3 phrases expliquant le score). 
+• 
+• 
+Flag shortlist automatique si score global > seuil configurable (défaut : 65). 
+•  Critères interdits : aucun critère lié au genre, à l'âge, à l'origine ou à la religion. 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 9 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+4.6 Module : Planification et gestion des entretiens 
+
+Ce que l'IA propose automatiquement : 
+
+•  Nombre d'entretiens : 1 si score > 80 et poste junior · 2 si score 65–80 ou mid-level · 3 si poste senior ou 
+
+• 
+
+complexe. 
+Format recommandé : Visioconférence (candidats hors ville) · Téléphone (filtre rapide) · Présentiel 
+(entretiens finaux). 
+
+•  Ordre de passage : du candidat le mieux scoré au moins scoré. 
+•  Créneaux proposés : 3 créneaux par candidat à partir de l'agenda du recruteur. 
+• 
+
+Invitations automatiques : email au candidat et au recruteur avec lien visio ou adresse présentiel. 
+
+Formats d'entretien — règles importantes : 
+
+•  Visioconférence : enregistrement optionnel avec consentement obligatoire du candidat avant début. 
+Téléphone : enregistrement via Twilio avec consentement obligatoire. Transcription post-appel. 
+• 
+•  Présentiel : pas d'enregistrement automatique — le recruteur saisit ses notes manuellement. 
+
+4.7 Module : Analyse IA des entretiens enregistrés 
+
+Pipeline d'analyse (5 étapes) : 
+
+•  Récupération de l'enregistrement audio/vidéo via l'API de la plateforme (Zoom, Teams, Twilio). 
+• 
+Transcription avec Whisper (OpenAI) → texte structuré par intervenant avec timestamps. 
+•  Segmentation par question : identifier les questions du recruteur et les réponses du candidat. 
+•  Analyse de chaque réponse par LLM : pertinence · exemples concrets · clarté · maîtrise technique · 
+
+comportement. 
+
+•  Attribution d'une note 0–10 par critère + résumé de l'entretien en 5–10 lignes. 
+
+Critère 
+
+Maîtrise technique 
+
+Poids 
+
+25% 
+
+Compréhension du poste 
+
+20% 
+
+Communication & clarté 
+
+15% 
+
+Exemples et preuves 
+
+15% 
+
+Motivation & culture 
+
+Comportement sous 
+pression 
+
+15% 
+
+10% 
+
+Comment l'IA l'évalue 
+
+Source 
+
+Précision des réponses, vocabulaire 
+spécialisé, exemples concrets 
+
+Transcription analysée 
+par LLM 
+
+Le candidat démontre-t-il une 
+compréhension claire des enjeux ? 
+
+LLM + matching fiche 
+de poste 
+
+Structure des réponses, capacité à 
+expliquer simplement, écoute active 
+
+Analyse tonale + 
+structure textuelle 
+
+Utilisation méthode STAR, anecdotes 
+concrètes, chiffres et résultats 
+
+Détection patterns 
+STAR par LLM 
+
+Adéquation valeurs, intérêt pour le 
+poste, projet professionnel 
+
+LLM sémantique 
+
+Réponses aux questions difficiles, 
+gestion du silence, adaptabilité 
+
+Analyse timestamps + 
+LLM 
+
+⚠️ Règles critiques — Analyse IA des entretiens : • Consentement obligatoire : le candidat 
+doit accepter explicitement l'enregistrement AVANT le début. Sans consentement = pas 
+d'enregistrement. • L'analyse est un support, pas un juge : les notes IA sont des suggestions. 
+Le recruteur valide chaque note. • Pas d'analyse biométrique : aucune analyse de traits de 
+visage, d'expression ou de voix pour détecter des émotions. L'analyse porte uniquement sur 
+le contenu textuel des réponses. 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 10 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+4.8 Module : Aide à la décision finale 
+
+Fiche de décision par candidat : 
+
+•  Score composite : score CV + score entretien(s) → score composite pondéré configurable (ex : 40% CV + 
+
+60% entretiens pour un poste senior). 
+Tableau de comparaison : vue côte à côte de tous les candidats shortlistés sur chaque critère. 
+
+• 
+•  Radar des compétences : graphique radar par candidat montrant la couverture de chaque compétence 
+
+requise vs détectée. 
+
+•  Recommandation IA : candidat le mieux noté avec justification 3–5 phrases + points de vigilance. 
+•  Options de décision : Retenir · Refuser → email automatique · Mettre en attente · 2e entretien. 
+
+La décision finale appartient toujours au recruteur. L'IA fournit des données, pas des ordres. 
+Le recruteur peut passer outre toute recommandation IA en documentant sa justification. 
+Toutes les décisions sont tracées dans le journal RH Odoo. 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 11 
+
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+4.9 Module : Analytics — Talent Value Score & Alertes prédictives 
+
+Ce module est un différenciateur majeur de Mercure Pulse HR. Il transforme les données RH 
+en pilotage économique et managérial pour la direction. 
+
+4.9.1 Talent Value Score (TVS) 
+
+Le TVS est un score composite qui évalue si un collaborateur apporte une valeur suffisante au regard de 
+son coût, de sa stabilité, de sa performance et de son potentiel. 
+
+Dimension 
+
+Performance 
+
+Contribution 
+
+Poids 
+
+40% 
+
+25% 
+
+Données utilisées 
+
+Source 
+
+Objectifs atteints, évaluations, 
+feedback manager, progression 
+
+Score entretien + 
+données Odoo 
+
+Impact projet, productivité, qualité, 
+collaboration, autonomie 
+
+Données ERP Odoo 
+(Stagiaire 2) 
+
+Stabilité & comportement 
+
+15% 
+
+Coût & rendement 
+
+20% 
+
+Absentéisme, régularité, 
+engagement, discipline 
+
+Salaire, charges, formation, valeur 
+créée estimée, marge ou output 
+associé 
+
+Module présence Odoo 
+
+Données paie + ERP 
+
+Recommandations générées par le TVS : 
+
+•  Profil performant mais sous-utilisé → recommander promotion, mobilité interne ou enrichissement du 
+
+poste. 
+
+•  Profil en baisse → recommander coaching, formation, révision d'objectifs ou plan d'amélioration. 
+•  Profil coûteux et durablement sous-performant → ouvrir une analyse approfondie ou action corrective 
+
+structurée. 
+
+•  Haut potentiel → déclencher plan de rétention, succession ou développement accéléré. 
+
+4.9.2 KPIs Recrutement — Dashboard 
+
+KPI 
+
+Time-to-hire 
+
+Taux de conversion pipeline 
+
+Coût par embauche 
+
+ROI par source 
+
+TVS par employé 
+
+Qualité d'embauche 3 & 6 mois 
+
+Turnover précoce 
+
+Définition 
+
+Usage décisionnel 
+
+Jours entre validation 
+poste et acceptation 
+offre 
+
+% candidats convertis 
+à chaque étape 
+
+Budget total / nombre 
+d'embauches 
+
+Embauches × qualité 
+d'embauche / coût 
+source 
+
+Score composite 
+configurable (voir 
+4.9.1) 
+
+Indice composite 
+performance + 
+stabilité + présence 
+
+Départs dans les 3 à 
+6 premiers mois 
+
+Mesurer la vitesse du processus et identifier les 
+blocages 
+
+Identifier les étapes de perte de candidats 
+
+Arbitrer le budget recrutement 
+
+Optimiser les canaux de diffusion 
+
+Prioriser développement, mobilité ou revue RH 
+
+Mesurer si la sélection produit les bons profils 
+
+Mesurer les erreurs de recrutement ou d'intégration 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 12 
+
+ 
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+4.9.3 Alertes prédictives 
+
+Le module d'alertes prédictives détecte les signaux faibles avant qu'ils deviennent des problèmes RH 
+structurels. 
+
+Type d'alerte 
+
+Signal détecté 
+
+Périmètre 
+
+Action recommandée 
+
+Risque de départ 
+
+Risque de sous-
+performance 
+
+Candidat bloqué 
+
+Poste inactif 
+
+Décalage score/décision 
+
+LSTM sur historique 
+absentéisme, tickets 
+RH, baisse TVS 
+
+TVS en baisse sur 2 
+périodes consécutives 
+
+Candidat sans action 
+depuis > N jours 
+configurables 
+
+Poste ouvert sans 
+nouveau candidat 
+depuis > N jours 
+
+Score IA élevé mais 
+rejet humain fréquent 
+(ou inverse) 
+
+Collaborateur 
+
+Plan de rétention, entretien 
+manager 
+
+Collaborateur 
+
+Pipeline ATS 
+
+Coaching, révision objectifs, 
+formation 
+
+Alerte recruteur + action 
+recommandée 
+
+Recrutement 
+
+Renouvellement diffusion ou 
+révision besoin 
+
+Analytics 
+
+Révision des critères de 
+scoring 
+
+Surcharge pipeline 
+
+Trop de candidats en 
+attente à la même étape 
+
+Pipeline ATS 
+
+Répartition ou relance des 
+entretiens 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 13 
+
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+4.10 API Odoo — Tous les services via FastAPI 
+
+API Odoo : Tous les services exposés via FastAPI · documentés Swagger (auto-généré + 
+collection Postman exportée) · sécurisés par API key (header X-API-Key obligatoire, sauf 
+/health). Standards : versionnement /v1/ · validation Pydantic · logging sans données 
+personnelles · erreurs structurées. 
+
+Phase 1 — Besoin & Génération 
+
+Endpoint 
+
+Méthode 
+
+Entrée 
+
+Sortie 
+
+/v1/analyze-need 
+
+/v1/generate-offer 
+
+/v1/adapt-offer 
+
+/v1/publish-offer 
+
+POST 
+
+POST 
+
+POST 
+
+POST 
+
+job_need_schema 
+
+{need, tone, language, formats[]} 
+
+need enrichi + suggestions + 
+tension marché 
+
+{full_desc, short_ad, 
+linkedin_post, tweet, 
+arabic_version} 
+
+{offer_text, platform, constraints} 
+
+{adapted_content, char_count, 
+warnings[]} 
+
+{offer_id, platforms[], 
+credentials_ref} 
+
+{published[{platform, url, 
+utm_link}], errors[]} 
+
+Phase 2 — CVs & Scoring 
+
+Endpoint 
+
+/v1/ingest-cv 
+
+Méthode 
+
+Entrée 
+
+Sortie 
+
+POST 
+
+fichier + {source, job_id, channel} 
+
+/v1/parse-cv 
+
+POST 
+
+fichier 
+
+/v1/score-candidate 
+
+POST 
+
+{candidate, job_criteria} 
+
+/v1/summarize 
+
+/v1/deduplicate 
+
+POST 
+
+POST 
+
+{candidate, job_criteria} 
+
+{candidate, existing_ids[]} 
+
+{candidate_id, parsed, 
+duplicate, odoo_record_id} 
+
+JSON candidate_schema 
+complet 
+
+{score_global, 
+scores_by_criteria{}, 
+match_pct{}, missing_skills[], 
+justification, shortlist} 
+
+{summary, strengths[], 
+watchpoints[]} 
+
+{is_duplicate, similar_id, 
+similarity_score} 
+
+Phase 3 — Entretiens & Décision 
+
+Endpoint 
+
+Méthode 
+
+Entrée 
+
+Sortie 
+
+/v1/plan-interviews 
+
+/v1/generate-interview-
+guide 
+
+POST 
+
+POST 
+
+/v1/create-interview 
+
+POST 
+
+{shortlist[], job_criteria, 
+recruiter_calendar} 
+
+{candidate, job_criteria, 
+duration_min} 
+
+{candidate_id, format, slot, 
+platform} 
+
+/v1/analyze-interview 
+
+POST 
+
+{interview_id, recording_url} 
+
+{plan[{candidate_id, 
+nb_interviews, format, slots[]}]} 
+
+{sections[{title, questions[{q, 
+criteria, scale}]}]} 
+
+{event_id, link, invite_sent} 
+
+{transcript, 
+scores_by_criteria{}, summary, 
+flags[]} 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 14 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+/v1/decision-summary 
+
+POST 
+
+{candidate_ids[], job_id} 
+
+{comparison_table, 
+radar_data, recommendation, 
+composite_scores[]} 
+
+Analytics & Système 
+
+Endpoint 
+
+Méthode 
+
+Entrée 
+
+Sortie 
+
+/v1/analytics/recruitment 
+
+GET 
+
+période, filtres 
+
+/v1/analytics/talent-value 
+
+GET 
+
+employee_id ou équipe 
+
+/v1/alerts 
+
+/v1/health 
+
+POST 
+
+contexte RH (périmètre, période) 
+
+GET 
+
+— 
+
+JSON KPIs agrégés (time-to-
+hire, coût, conversion, ROI par 
+source) 
+
+TVS + dimensions + historique 
++ recommandation 
+
+alertes priorisées [{type, signal, 
+collaborateur, action}] 
+
+{status, version, 
+models_loaded} 
+
+Standards communs à tous les endpoints 
+
+•  Versionnement : /v1/ sur tous les endpoints. /v2/ prévu sans rupture de compatibilité. 
+•  Authentification : header X-API-Key obligatoire (sauf /health). Gestion des clés par environnement (.env). 
+•  Validation : Pydantic sur toutes les entrées/sorties. Erreurs structurées et lisibles. 
+• 
+•  Documentation Swagger : auto-générée + exportée à chaque fin de sprint. Collection Postman 
+
+Logging : timestamp · endpoint · durée · code retour. Pas de données personnelles dans les logs. 
+
+maintenue. 
+
+•  Sécurité : HTTPS obligatoire en prod. Rate limiting configurable. Pas de credential en dur. 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 15 
+
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+5. Indicateurs de succès et critères d'évaluation 
+
+Évaluation à la fin de chaque sprint lors de la démo superviseur. 
+
+Indicateur 
+
+Précision parsing CV (F1-score 
+entités) 
+
+Précision scoring — ranking 
+top-5 
+
+Cible 
+
+≥ 85% 
+
+≥ 80% 
+
+Temps de réponse /parse-cv 
+
+< 3 secondes 
+
+Méthode de mesure 
+
+Sprint 
+
+Évaluation sur 30 CVs de 
+test annotés manuellement 
+
+Fin Sprint 2 
+
+Comparaison ranking IA vs 
+ranking recruteur sur 20 cas 
+
+Fin Sprint 2 
+
+Tests de charge (10 appels 
+simultanés) httpx benchmark 
+
+Fin Sprint 2 
+
+Temps de réponse /score-
+candidate 
+
+< 2 secondes 
+
+Tests de charge unitaires et 
+intégration 
+
+Fin Sprint 2 
+
+Module besoin de recrutement 
+fonctionnel 
+
+Enrichissement 
+IA OK 
+
+Démo : formulaire → besoin 
+enrichi avec suggestions 
+
+Fin Sprint 1 
+
+Génération d'offre complète 
+
+5 formats générés  Démo : besoin → fiche poste 
+
+Fin Sprint 2 
+
+Publication multicanal 
+fonctionnelle 
+
+Planification entretiens 
+opérationnelle 
+
++ offre courte + LinkedIn + 
+tweet + arabe 
+
+≥ 3 canaux actifs 
+
+Démo live de publication 
+LinkedIn + Indeed + Rekrute 
+
+Fin Sprint 2 
+
+3 formats gérés 
+
+Démo : shortlist → 
+proposition 
+visio/tel/présentiel + 
+invitation envoyée 
+
+Fin Sprint 3 
+
+Fin Sprint 3 
+
+Fin Sprint 3 
+
+Transcription & analyse 
+entretien 
+
+Précision ≥ 90% 
+
+Test sur 3 enregistrements 
+de référence avec Whisper 
+
+Notation IA par critère 
+
+6 critères notés 
+
+Démo sur entretien de test 
+avec comparaison note IA vs 
+note manuelle 
+
+Dashboard TVS opérationnel 
+
+≥ 6 KPIs affichés 
+
+Démo live sur données de 
+test 
+
+Fin Sprint 3 
+
+Alertes prédictives actives 
+
+≥ 3 types d'alertes  Démo : signal risque de 
+
+Fin Sprint 3 
+
+API Odoo — Swagger exporté 
+
+100% des 
+endpoints 
+
+Couverture tests unitaires 
+
+≥ 70% 
+
+départ + sous-performance 
++ candidat bloqué 
+
+Documentation Swagger 
+complète + collection 
+Postman validée par 
+Stagiaire 2 
+
+pytest-cov report HTML 
+inclus dans le livrable 
+
+Fin Sprint 2 
+
+Fin Sprint 3 
+
+Documentation technique 
+complète 
+
+100% des 
+modules 
+
+README + ADR + Swagger 
+exporté + guide install 
+
+Fin Sprint 3 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 16 
+
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+6. Standards et bonnes pratiques 
+
+6.1 Code Python 
+
+Type hints obligatoires sur toutes les signatures de fonctions. 
+
+•  PEP8 obligatoire. Utiliser black pour le formatage automatique. 
+•  Docstrings sur toutes les fonctions et classes publiques (format Google docstring). 
+• 
+•  Pas de credential en dur. Utiliser les variables d'environnement (.env). 
+•  Chaque module IA importable et testable indépendamment — pas de couplage fort. 
+• 
+Logger systématique : module logging standard. DEBUG en dev, INFO en prod. 
+•  Aucune donnée personnelle dans les logs. 
+
+6.2 Git & versionnement 
+
+•  Branche principale : main. Ta branche : stagiaire1/ia. 
+•  Convention commits : feat: · fix: · docs: · test: · refactor: 
+•  Pull Request obligatoire pour merger sur main — validée par le superviseur. 
+•  Commit minimum : 1 par jour travaillé. Ne jamais partir vendredi sans avoir tout commité. 
+•  Ne jamais commiter : .env · modèles ML > 50 MB (→ Git LFS) · datasets · enregistrements audio. 
+
+6.3 Coordination avec le Stagiaire 2 
+
+Points d'intégration obligatoires — à ne jamais négliger : • Semaine 2 : Valider les 3 schémas 
+JSON ensemble (job_need, candidate, interview). Tout changement doit être discuté en 
+commun. • Semaine 7 : API /v1/parse-cv, /v1/score-candidate et /v1/generate-offer accessibles 
+pour intégration Odoo. Bloquer 2h pour le premier test. • Semaine 10 : Endpoints /v1/plan-
+interviews et /v1/analyze-interview prêts pour intégration Odoo. • Semaine 11 : Endpoints 
+analytics prêts pour le dashboard Odoo. • Chaque lundi : Standup 15 min — avancement, 
+blocages, dépendances. 
+
+Si tu changes un endpoint ou son format → prévenir immédiatement le Stagiaire 2 et mettre à jour 
+Swagger avant de merger. 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 17 
+
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+7. Ressources et références techniques 
+
+Parsing & NLP 
+
+spaCy : spacy.io · modèles fr_core_news_lg pour le français 
+
+• 
+•  Hugging Face : CamemBERT (fr), AraBERT (ar) sur huggingface.co 
+• 
+• 
+
+pdfplumber : extraction PDF texte · python-docx : extraction DOCX 
+pytesseract : OCR Python (Tesseract) pour les CVs scannés 
+
+Scoring & ML 
+
+scikit-learn : TF-IDF, cosine_similarity 
+sentence-transformers : embeddings sémantiques multilingues 
+
+• 
+• 
+•  SHAP : explicabilité des modèles ML 
+• 
+
+LightGBM : alternative à Random Forest pour le scoring 
+
+Transcription & Analyse entretiens 
+
+•  Whisper API (OpenAI) : transcription audio multilingue 
+•  Pyannote.audio : diarisation (séparation recruteur/candidat) 
+• 
+
+LLM API (GPT-4o / Mistral) : analyse sémantique des réponses 
+
+API & Infrastructure 
+
+FastAPI : fastapi.tiangolo.com · Swagger auto-généré 
+
+• 
+•  Pydantic : validation données (pydantic.dev) 
+•  Docker + docker-compose : orchestration des services 
+•  Celery + Redis : tâches asynchrones (parsing, ingestion) 
+•  MinIO : stockage S3-compatible en local 
+
+Visioconférence & Téléphonie 
+
+Zoom API : création réunions + récupération enregistrements 
+
+• 
+•  Microsoft Teams API : meetings + Graph API 
+•  Google Meet API : via Google Calendar API 
+• 
+
+Twilio : enregistrement téléphonique + transcription 
+
+LLMs & Génération 
+
+•  OpenAI GPT-4o-mini : génération d'offres, analyse entretiens 
+•  Mistral AI : alternative open source, excellent français 
+• 
+• 
+
+LLaMA 3 local : si contrainte de confidentialité des données 
+LangChain : orchestration de prompts complexes 
+
+Analytics 
+
+pandas : manipulation et agrégation des données 
+
+• 
+•  Chart.js / Plotly : visualisations interactives du dashboard 
+• 
+
+LSTM (PyTorch/TensorFlow) : modèles de détection du risque de départ et sous-performance 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 18 
+
+ 
+ 
+ 
+ 
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+• 
+
+scikit-learn : modèles prédictifs pour les alertes 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 19 
+
+ 
+ 
+MERCURE PULSE HR  |  Brief Stagiaire 1 — Sourcing & IA   Confidentiel – Usage interne  |  2026 
+
+8. Message personnel 
+
+Tu construis le cerveau d'un produit qui va changer la façon de recruter au Maroc.  Du 
+moment où un manager identifie un besoin de recrutement jusqu'à la décision finale 
+d'embauche — en passant par la génération des offres, l'analyse des CVs, l'analyse des 
+entretiens, le Talent Value Score et les alertes prédictives — c'est ton code qui orchestrera 
+tout ça.  C'est ambitieux, mais chaque module que tu livres a un impact direct et visible sur le 
+produit. 
+
+Quelques principes pour bien avancer : 
+
+•  Commence par le formulaire de besoin (M1.4) et le parsing (M2.4) — tout le reste en dépend. Ce sont tes 
+
+fondations. 
+
+•  Ne sous-estime pas la gestion du consentement pour les enregistrements. C'est un point légal critique — 
+
+implémente-le dès le Sprint 3, pas en dernier. 
+
+•  Pour l'analyse des entretiens, commence par Whisper sur un fichier audio de test avant d'attaquer 
+l'intégration Zoom ou autres . Valide que la transcription est fiable sur du français marocain. 
+
+•  Pour le Talent Value Score et les alertes prédictives, commence par un modèle simple (règles métier + 
+seuils) avant d'introduire du LSTM. La valeur vient d'abord de la cohérence des données, pas de la 
+complexité du modèle. 
+L'API Odoo est ton interface critique avec le Stagiaire 2 — documente chaque endpoint au fur et à 
+mesure, pas en fin de sprint. 
+
+• 
+
+•  Documente tes choix techniques en temps réel dans l'ADR. Ça te sauvera beaucoup de temps pour le 
+
+rapport. 
+
+•  Si tu bloques plus de 30 minutes — escalade. Ne perds pas une demi-journée seul sur un bug Docker ou 
+
+un token API expiré. 
+
+Bienvenue dans l'équipe Mercure IT. C'est un projet concret, ambitieux, et tu as toutes les 
+cartes en main pour le mener à bien. 
+
+Bonne construction! 
+
+Mercure IT  ·  Confidentiel – Usage interne  ·  2026   |   Page 20 
+
+ 
+ 
+ 
+ 
+ 
+ 
+

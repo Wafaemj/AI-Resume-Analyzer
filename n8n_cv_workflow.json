@@ -1,0 +1,592 @@
+{
+  "id": "1",
+  "active": true,
+  "name": "Gmail CV Ingestion Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 5,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "filters": {},
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "id": "node-gmail-trigger",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail-oauth2-credential",
+          "name": "Gmail OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-is-application",
+              "leftValue": "={{ $json.is_application === true || $json.is_application === \"true\" }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if-valid",
+      "name": "Is Valid CV Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://wluegarcldtnsxiqlaqd.supabase.co/rest/v1/candidate_ingestions",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "message_id",
+              "value": "=eq.{{ $json.message_id }}"
+            },
+            {
+              "name": "filename",
+              "value": "=eq.{{ $json.primary_attachment ? $json.primary_attachment.name : '' }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "PLACEHOLDER_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-check-duplicate",
+      "name": "Check Duplicate in Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        200
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const originalItem = $('Filter & Extract CV').first();\nconst duplicateItems = $input.all();\nconsole.log('[DEBUG Prepare Duplicate Decision] Original Item JSON:', JSON.stringify(originalItem.json));\nconsole.log('[DEBUG Prepare Duplicate Decision] Original Item Binary Keys:', Object.keys(originalItem.binary || {}));\n\nconst realDuplicates = duplicateItems.filter(item => {\n  const json = item.json || {};\n  return json.id || json.message_id || json.filename || json.candidate_id;\n});\n\nconst duplicateFound = realDuplicates.length > 0;\n\nreturn [\n  {\n    json: {\n      ...originalItem.json,\n      duplicate_found: duplicateFound,\n      duplicate_count: realDuplicates.length,\n      duplicate_rows: realDuplicates.map(i => i.json),\n      duplicate_reason: duplicateFound\n        ? \"Duplicate found in Supabase\"\n        : \"No duplicate found, continue workflow\"\n    },\n    binary: originalItem.binary\n  }\n];"
+      },
+      "id": "node-prepare-duplicate-decision",
+      "name": "Prepare Duplicate Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-is-duplicate",
+              "leftValue": "={{ $json.duplicate_found }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-is-duplicate",
+      "name": "Is Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://wluegarcldtnsxiqlaqd.supabase.co/rest/v1/candidate_ingestions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "PLACEHOLDER_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": []
+        },
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"message_id\": {{ JSON.stringify($json.message_id) }},\n  \"source\": {{ JSON.stringify($json.source) }},\n  \"sender_name\": {{ JSON.stringify($json.sender_name) }},\n  \"sender_email\": {{ JSON.stringify($json.sender_email) }},\n  \"email_subject\": {{ JSON.stringify($json.email_subject) }},\n  \"filename\": {{ JSON.stringify($json.primary_attachment ? $json.primary_attachment.name : '') }},\n  \"file_type\": {{ JSON.stringify($json.file_type || '') }},\n  \"status\": \"RECEIVED\",\n  \"received_at\": {{ JSON.stringify($json.received_at) }}\n}",
+        "options": {}
+      },
+      "id": "node-insert-supabase",
+      "name": "INSERT to Supabase (RECEIVED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare data for FastAPI call\nconst supabaseResponse = $input.first().json;\nconst cvNode = $('Prepare Duplicate Decision').first();\nconst cvData = cvNode.json || {};\nconst cvBinary = cvNode.binary || {};\n\n// Get the Supabase row ID from insert response\nconst supabaseRecord = Array.isArray(supabaseResponse) ? supabaseResponse[0] : supabaseResponse;\nconst supabaseId = supabaseRecord ? supabaseRecord.id : null;\n\nreturn [{\n  json: {\n    ...cvData,\n    supabase_id: supabaseId\n  },\n  binary: cvBinary\n}];"
+      },
+      "id": "node-prepare-api-call",
+      "name": "Prepare FastAPI Call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/v1/ingest-cv",
+        "sendHeaders": true,
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "={{ $json.primary_attachment ? $json.primary_attachment.binary_key : 'attachment_0' }}"
+            },
+            {
+              "name": "job_id",
+              "value": "gmail"
+            },
+            {
+              "name": "source",
+              "value": "gmail"
+            },
+            {
+              "name": "sender_email",
+              "value": "={{ $json.sender_email }}"
+            },
+            {
+              "name": "sender_name",
+              "value": "={{ $json.sender_name }}"
+            },
+            {
+              "name": "email_subject",
+              "value": "={{ $json.email_subject }}"
+            },
+            {
+              "name": "received_at",
+              "value": "={{ $json.received_at }}"
+            },
+            {
+              "name": "file_type",
+              "value": "={{ $json.file_type }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        },
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "dev-key-1"
+            }
+          ]
+        }
+      },
+      "id": "node-send-to-fastapi",
+      "name": "POST to FastAPI /v1/ingest-cv",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-api-ok",
+              "leftValue": "={{ $json.fastapi_ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if-api-ok",
+      "name": "FastAPI Response OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge FastAPI response with Supabase ID\nconst apiResponse = $input.first().json;\nconst prepareData = $('Prepare FastAPI Call').first().json;\n\nreturn [{\n  json: {\n    supabase_id: prepareData.supabase_id,\n    candidate_id: apiResponse.candidate_id || null,\n    storage_key: apiResponse.storage_key || null,\n    status: 'STORED'\n  }\n}];"
+      },
+      "id": "node-merge-success",
+      "name": "Prepare Success Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://wluegarcldtnsxiqlaqd.supabase.co/rest/v1/candidate_ingestions?id=eq.{{ $json.supabase_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "PLACEHOLDER_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"status\": \"STORED\", \"candidate_id\": {{ JSON.stringify($json.candidate_id) }}, \"storage_key\": {{ JSON.stringify($json.storage_key) }}}",
+        "options": {}
+      },
+      "id": "node-update-success",
+      "name": "UPDATE Supabase (STORED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare failure update\nconst apiResponse = $input.first().json;\nconst prepareData = $('Prepare FastAPI Call').first().json;\n\nreturn [{\n  json: {\n    supabase_id: prepareData.supabase_id,\n    error_message: apiResponse.error_message || JSON.stringify(apiResponse).substring(0, 500).replace(/\\\"/g, \"'\")\n  }\n}];"
+      },
+      "id": "node-merge-failure",
+      "name": "Prepare Failure Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://wluegarcldtnsxiqlaqd.supabase.co/rest/v1/candidate_ingestions?id=eq.{{ $json.supabase_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "PLACEHOLDER_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"status\": \"FAILED\", \"error_message\": {{ JSON.stringify($json.error_message) }}}",
+        "options": {}
+      },
+      "id": "node-update-failure",
+      "name": "UPDATE Supabase (FAILED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nreturn items.map(item => {\n  const email = item.json || {};\n  const binary = item.binary || {};\n\n  // 1. Extract subject, body, date, sender\n  const headers = email.payload?.headers || email.headers || [];\n  const getHeader = (headers, name) => {\n    if (!Array.isArray(headers)) return '';\n    const found = headers.find(h => h && h.name && h.name.toLowerCase() === name.toLowerCase());\n    return found ? found.value : '';\n  };\n\n  const subject = email.subject || getHeader(headers, 'subject') || '';\n  const date = email.date || getHeader(headers, 'date') || new Date().toISOString();\n\n  // Parse sender name & email robustly (handles strings and n8n address objects)\n  let senderName = 'Unknown';\n  let senderEmail = 'unknown@email.com';\n  const fromVal = email.from || email.fromEmail || email.sender || getHeader(headers, 'from') || '';\n  if (fromVal) {\n    if (typeof fromVal === 'object') {\n      const firstVal = (Array.isArray(fromVal.value) && fromVal.value[0]) || fromVal;\n      senderName = firstVal.name || 'Unknown';\n      senderEmail = firstVal.address || 'unknown@email.com';\n    } else if (typeof fromVal === 'string') {\n      const emailRegex = /([^<]+)?<?([a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,})>?/;\n      const match = fromVal.match(emailRegex);\n      senderName = match && match[1] ? match[1].trim().replace(/\"/g, '').trim() : 'Unknown';\n      senderEmail = match && match[2] ? match[2].trim() : fromVal;\n    }\n  }\n\n  // Extract body\n  let body = email.text || email.body || email.snippet || email.textPlain || '';\n  if (!body && email.payload) {\n    if (email.payload.body?.data) {\n      body = email.payload.body.data;\n    } else if (Array.isArray(email.payload.parts)) {\n      const plainPart = email.payload.parts.find(p => p.mimeType === 'text/plain');\n      if (plainPart && plainPart.body?.data) {\n        body = plainPart.body.data;\n      }\n    }\n  }\n\n  // 2. Filter keywords\n  const keywords = [\n    \"cv\", \"resume\", \"curriculum vitae\", \"candidature\", \"stage\", \"pfe\", \n    \"internship\", \"job application\", \"demande de stage\", \"recrutement\", \"application\", \"poste\"\n  ];\n  const subjectLower = subject.toLowerCase();\n  const bodyLower = body.toLowerCase();\n  const hasKeyword = keywords.some(keyword => subjectLower.includes(keyword) || bodyLower.includes(keyword));\n\n  // 3. Find attachments (JSON and Binary)\n  const allowedExtensions = [\".pdf\", \".doc\", \".docx\", \".png\", \".jpg\", \".jpeg\"];\n  const excludeKeywords = [\"facture\", \"invoice\", \"logo\", \"banner\", \"signature\", \"publicite\", \"advertisement\", \"receipt\", \"contract\", \"devis\"];\n  \n  let detectedFiles = [];\n\n  // Extract from JSON parts recursively\n  const extractParts = (parts) => {\n    let list = [];\n    if (!Array.isArray(parts)) return list;\n    for (const part of parts) {\n      if (part.filename) {\n        list.push({ filename: part.filename, mimeType: part.mimeType || '', attachmentId: part.body?.attachmentId || null });\n      }\n      if (part.parts) {\n        list = list.concat(extractParts(part.parts));\n      }\n    }\n    return list;\n  };\n  \n  let jsonAttachments = [];\n  if (Array.isArray(email.attachments)) jsonAttachments = jsonAttachments.concat(email.attachments);\n  if (Array.isArray(email.attachment)) jsonAttachments = jsonAttachments.concat(email.attachment);\n  if (email.payload && Array.isArray(email.payload.parts)) jsonAttachments = jsonAttachments.concat(extractParts(email.payload.parts));\n\n  for (const a of jsonAttachments) {\n    const name = a.filename || a.fileName || a.name || a.binary_key || \"\";\n    if (name) {\n      detectedFiles.push({ name: name, binary_key: a.binary_key || null });\n    }\n  }\n\n  // Extract from n8n binary keys\n  const binaryKeys = Object.keys(binary);\n  for (const key of binaryKeys) {\n    const fileName = binary[key]?.fileName || key;\n    if (!detectedFiles.some(f => f.name === fileName)) {\n      detectedFiles.push({ name: fileName, binary_key: key });\n    }\n  }\n\n  const detectedFileNamesLower = detectedFiles.map(f => String(f.name).toLowerCase());\n  const hasValidAttachment = detectedFileNamesLower.some(fileName => allowedExtensions.some(ext => fileName.endsWith(ext)));\n\n  const isApplication = hasKeyword || hasValidAttachment;\n\n  // Filter and sort to find primary CV file\n  const sortedFiles = detectedFiles.filter(file => {\n    const fileName = file.name;\n    const ext = fileName.substring(fileName.lastIndexOf('.')).toLowerCase();\n    const isAllowed = allowedExtensions.includes(ext);\n    const hasExclude = excludeKeywords.some(kw => fileName.toLowerCase().includes(kw));\n    return isAllowed && !hasExclude;\n  }).sort((a, b) => {\n    const extA = a.name.substring(a.name.lastIndexOf('.')).toLowerCase();\n    const extB = b.name.substring(b.name.lastIndexOf('.')).toLowerCase();\n    return extA === '.pdf' ? -1 : extB === '.pdf' ? 1 : 0;\n  });\n\n  const primaryFile = sortedFiles[0] || null;\n  const primaryAttachment = primaryFile ? { name: primaryFile.name, binary_key: primaryFile.binary_key } : null;\n  const fileType = primaryFile ? primaryFile.name.substring(primaryFile.name.lastIndexOf('.') + 1).toLowerCase() : null;\n  const validAttachments = sortedFiles.map(file => ({ name: file.name }));\n\n  let reason = isApplication \n    ? \"Valid CV email detected\" \n    : `Rejected: hasKeyword=${hasKeyword}, hasValidAttachment=${hasValidAttachment}, subject='${subject}', files=${JSON.stringify(detectedFiles.map(f => f.name))}`;\n\n  return {\n    json: {\n      message_id: email.id || email.messageId || email.threadId || '',\n      sender_name: senderName,\n      sender_email: senderEmail,\n      email_subject: subject,\n      email_body: body,\n      received_at: date,\n      is_application: Boolean(isApplication),\n      has_keyword: Boolean(hasKeyword),\n      has_valid_attachment: Boolean(hasValidAttachment),\n      detected_files: detectedFiles.map(f => f.name),\n      reason: reason,\n      primary_attachment: primaryAttachment,\n      file_type: fileType,\n      valid_attachments: validAttachments,\n      source: 'gmail'\n    },\n    binary\n  };\n});"
+      },
+      "id": "node-filter-extract-cv",
+      "name": "Filter & Extract CV",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst json = item.json || {};\nconst binary = item.binary || {};\n\nconst body = json.body || json;\n\nconst statusText = String(\n  body.status ||\n  body.result ||\n  body.state ||\n  body.message ||\n  \"\"\n).toUpperCase();\n\nconst detailText = String(\n  body.detail ||\n  body.error ||\n  body.message ||\n  \"\"\n).toLowerCase();\n\nconst hasExplicitError =\n  Boolean(body.error) ||\n  statusText.includes(\"FAILED\") ||\n  statusText.includes(\"ERROR\") ||\n  detailText.includes(\"error\") ||\n  detailText.includes(\"failed\");\n\nconst hasSuccessSignal =\n  statusText.includes(\"SUCCESS\") ||\n  statusText.includes(\"OK\") ||\n  statusText.includes(\"STORED\") ||\n  statusText.includes(\"INGESTED\") ||\n  detailText.includes(\"success\") ||\n  detailText.includes(\"stored\") ||\n  detailText.includes(\"ingested\") ||\n  Boolean(body.candidate_id) ||\n  Boolean(body.storage_key) ||\n  Boolean(body.filename) ||\n  Boolean(body.file_url) ||\n  Boolean(body.id);\n\nconst fastapiOk = !hasExplicitError && hasSuccessSignal;\n\nreturn [\n  {\n    json: {\n      ...json,\n      fastapi_ok: fastapiOk,\n      fastapi_status: body.status || body.result || body.state || null,\n      candidate_id: body.candidate_id || json.candidate_id || body.id || json.id || null,\n      storage_key: body.storage_key || body.file_path || body.file_url || json.storage_key || null,\n      fastapi_response: body,\n      error_message: fastapiOk\n        ? null\n        : (\n          body.error ||\n          body.detail ||\n          body.message ||\n          \"FastAPI response not recognized as success\"\n        ),\n      debug_normalize: {\n        json_keys: Object.keys(json),\n        body_keys: Object.keys(body),\n        status_text: statusText,\n        detail_text: detailText,\n        has_explicit_error: hasExplicitError,\n        has_success_signal: hasSuccessSignal,\n        fastapi_ok: fastapiOk\n      }\n    },\n    binary\n  }\n];"
+      },
+      "id": "node-normalize-fastapi-response",
+      "name": "Normalize FastAPI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter & Extract CV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid CV Email?": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Check Duplicate in Supabase": {
+      "main": [
+        [
+          {
+            "node": "Prepare Duplicate Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Duplicate Decision": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "INSERT to Supabase (RECEIVED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "INSERT to Supabase (RECEIVED)": {
+      "main": [
+        [
+          {
+            "node": "Prepare FastAPI Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare FastAPI Call": {
+      "main": [
+        [
+          {
+            "node": "POST to FastAPI /v1/ingest-cv",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST to FastAPI /v1/ingest-cv": {
+      "main": [
+        [
+          {
+            "node": "Normalize FastAPI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FastAPI Response OK?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Success Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Failure Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Success Update": {
+      "main": [
+        [
+          {
+            "node": "UPDATE Supabase (STORED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Failure Update": {
+      "main": [
+        [
+          {
+            "node": "UPDATE Supabase (FAILED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & Extract CV": {
+      "main": [
+        [
+          {
+            "node": "Is Valid CV Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize FastAPI Response": {
+      "main": [
+        [
+          {
+            "node": "FastAPI Response OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2026-06-26T09:28:00.000Z",
+  "versionId": "1"
+}
