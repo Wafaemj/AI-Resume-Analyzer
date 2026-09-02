@@ -318,6 +318,9 @@ class GoogleMeetProvider(BaseMeetingProvider):
         scheduled_at: datetime,
         duration_minutes: int,
         interview_format: str,
+        location: str | None = None,
+        phone_number: str | None = None,
+        **kwargs,
     ) -> MeetingInfo:
         """Crée un événement Google Calendar avec une conférence Meet intégrée.
 

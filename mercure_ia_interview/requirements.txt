@@ -38,6 +38,6 @@ google-auth-httplib2>=0.4.0         # Transport HTTP pour google-auth
 # Futures phases (commentées)
 # ──────────────────────────────────────────────────────────────────────────────
 # openai-whisper        # Transcription audio
-# twilio                # SMS / appels Twilio
+twilio                # SMS / appels Twilio
 # langchain             # LLM orchestration
 # redis                 # Cache sessions

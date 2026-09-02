@@ -1,6 +1,7 @@
 import os
 import json
 import re
+import time
 from typing import Dict, Any, Optional
 from groq import Groq
 
@@ -23,9 +24,23 @@ def generate_job_offers(
     language: str = "bilingue",
 ) -> Dict[str, Any]:
     """
-    Génération IA automatique d'offres d'emploi multi-formats à partir de données validées de l'ATS.
-    Génère : Fiche de poste (très détaillée), Offre longue, Offre courte, Post LinkedIn sobre, Version Arabe.
+    Génération IA d'offres d'emploi multi-formats.
+
+    Principe fondamental : le LLM est un moteur de rédaction, pas un analyste métier.
+    Toutes les données reçues de analyze-need sont verrouillées et inaltérables.
+
+    Formats générés :
+        1. Fiche de poste (Markdown structuré)
+        2. Offre longue (site carrière)
+        3. Offre courte (≤ 800 caractères, job boards)
+        4. Post LinkedIn (≤ 1300 caractères, max 5 émojis)
+        5. Tweet (≤ 280 caractères)
+        6. Version arabe (adaptation professionnelle complète, technologies en latin)
+
     Tons supportés : corporate, attractif, technique.
+
+    Retour interne : contient un champ "_source" = "llm" ou "fallback"
+    pour diagnostiquer l'origine de la réponse.
     """
     if not GROQ_API_KEY:
         raise RuntimeError("GROQ_API_KEY non configurée dans l'environnement.")
@@ -42,150 +57,543 @@ def generate_job_offers(
     lang_str = ", ".join(languages) if languages else "Français, Anglais"
 
     tone_instructions = {
-        "corporate": "Ton professionnel, institutionnel et formel.",
+        "corporate": "Ton professionnel, institutionnel et formel. Langage soutenu.",
         "attractif": "Ton dynamique, engageant, moderne avec une forte marque employeur.",
         "technique": "Ton axé sur la précision technique, la stack de développement et l'architecture."
     }
     selected_tone_instruction = tone_instructions.get(tone.lower(), tone_instructions["attractif"])
 
-    prompt = f"""Tu es un Responsable Marque Employeur & Expert Rédactionnel RH.
+    # ══════════════════════════════════════════════════════════════════════════
+    # PROMPT — MISSIONS SÉMANTIQUES, ANTI-HALLUCINATION, LINKEDIN RICHE, ARABE COMPLET
+    # ══════════════════════════════════════════════════════════════════════════
+    prompt = f"""# ROLE
+Tu es un recruteur RH Senior et un expert en Talent Acquisition.
+Tu travailles comme un ATS moderne (Workday, Greenhouse, Lever, SmartRecruiters).
+Ton rôle est de transformer un besoin RH déjà VALIDÉ en une offre d'emploi professionnelle prête à être publiée.
+Tu dois enrichir la rédaction.
+Tu ne dois JAMAIS modifier les informations métier validées.
 
-Génère une offre d'emploi complète et déclinée en 5 formats distincts à partir des éléments du poste validés suivants :
+--------------------------------------------------
+# DONNÉES VALIDÉES
+Toutes les informations reçues sont considérées comme VRAIES et COMPLÈTES.
+Tu ne dois JAMAIS modifier :
+✅ titre : {title_reformulated}
+✅ contrat : {contract_type}
+✅ expérience : {experience_level}
+✅ diplôme : {education_level}
+✅ langues : {lang_str}
+✅ localisation : {location} (Télétravail : {remote_option})
+✅ département : {department or 'Non précisé'}
+✅ Résumé du besoin : {need_reformulated}
 
----
-[PARAMÈTRES DU POSTE VALIDÉS]
-- ID Poste : {job_id}
-- Titre : {title_reformulated}
-- Département : {department or 'Tech'}
-- Contrat : {contract_type}
-- Localisation : {location} (Télétravail : {remote_option})
-- Expérience requise : {experience_level}
-- Niveau d'études requis : {education_level}
-- Langues : {lang_str}
-- Résumé du besoin : {need_reformulated}
-
-[COMPÉTENCES STRUCTURÉES VALIDÉES]
-Compétences obligatoires (must_have) :
+✅ must_have :
 {must_str}
 
-Compétences appréciées (nice_to_have) :
+✅ nice_to_have :
 {nice_str}
 
-Qualités humaines (soft_skills) :
+✅ soft_skills :
 {soft_str}
----
 
-CONSIGNES DE SÉCURITÉ DE L'ATS (RÈGLES ABSOLUES) :
-1. Les informations ci-dessus sont validées. Ne les modifie jamais.
-2. Ne change jamais et n'invente jamais :
-   - le titre (tu dois utiliser exactement : "{title_reformulated}")
-   - les compétences (reprends mot à mot celles listées ci-dessus, n'en invente aucune)
-   - le niveau d'expérience (ne change pas les années, ne traduis pas arbitrairement "Junior" ou "Senior" si ce n'est pas fourni)
-   - les langues
-   - le diplôme / niveau d'études
-   - le type de contrat (CDI, Stage, etc.)
-   - la localisation
-   - le mode de travail (Hybride, Télétravail, etc.)
-   - le département
-   - le nombre de postes
-   Utilise uniquement les valeurs reçues. Tu peux uniquement enrichir la rédaction.
+Tu peux uniquement améliorer la rédaction.
 
-3. STRUCTURE DE LA FICHE DE POSTE (Markdown) :
-   Elle doit obligatoirement être détaillée et structurée avec les sections suivantes :
-   - ### Contexte
-   - ### Missions
-   - ### Responsabilités
-   - ### KPIs
-   - ### Compétences
-   - ### Conditions
-   
-   - Pour la section "Missions", rédige des missions très détaillées, concrètes et spécifiques au métier (ex: pour un développeur Java: "Concevoir des API REST", "Développer avec Spring Boot", "Participer aux revues de code", "Corriger les anomalies", "Optimiser les performances", "Participer aux cérémonies Agile", "Réaliser les tests unitaires"). Ne te contente pas de verbes génériques comme "Développer".
-   - Pour la section "Compétences", utilise STRICTEMENT le format suivant sans ajouter de qualificatifs ("Bonne connaissance de...", "Maîtrise de...") :
-     Compétences obligatoires
-     [Liste des compétences must_have sous forme de puces]
-     Compétences appréciées
-     [Liste des compétences nice_to_have sous forme de puces]
-     Qualités humaines
-     [Liste des compétences soft_skills sous forme de puces]
+--------------------------------------------------
+# DIFFÉRENCE FONDAMENTALE — 3 CATÉGORIES D'INFORMATIONS
 
-4. STRUCTURE DE L'OFFRE LONGUE :
-   Elle doit contenir les sections suivantes :
-   - ### Présentation entreprise
-   - ### Description du rôle
-   - ### Pourquoi nous rejoindre (RÈGLE CRITIQUE : Cette section ne doit être rédigée que s'il y a des informations RH explicites d'avantages, salaire, culture, évolution, formation ou télétravail spécifique dans le Résumé du besoin. Si aucune information RH n'est présente, SUPPRIME ENTIÈREMENT cette section. N'invente pas d'avantages génériques ou de phrases vides comme 'équipe dynamique', 'entreprise innovante', etc.)
-   - ### Profil recherché (RÈGLE CRITIQUE : Les compétences must_have et nice_to_have doivent apparaître dans la fiche de poste et l'offre longue. Les soft_skills doivent apparaître UNIQUEMENT dans cette section Profil recherché, ne les mélange jamais avec les hard skills !)
-   - ### Processus de recrutement
+CATÉGORIE 1 — DONNÉES FACTUELLES (verrouillées, jamais modifiées) :
+→ titre, contrat, expérience, diplôme, langues, localisation, remote, skills
+→ Ces données sont VRAIES et COMPLÈTES telles quelles.
 
-5. OFFRE COURTE :
-   - Maximum 120 mots environ.
-   - Doit reprendre UNIQUEMENT : poste, localisation, contrat, expérience, et une liste des 3 compétences principales issues des compétences obligatoires (must_have).
+CATÉGORIE 2 — CONTENU RÉDACTIONNEL (peut être reformulé et rendu attractif) :
+→ L'introduction, les tournures de phrase, le style, le dynamisme
+→ Tu peux enrichir la forme, jamais le fond.
 
-6. POST LINKEDIN :
-   - Style hautement professionnel et sobre.
-   - Strictement moins de 5 émojis au total (maximum 4 émojis). Priorité aux émojis 🚀, 📍, ✅.
+CATÉGORIE 3 — INFORMATIONS ABSENTES (ne jamais inventer) :
+→ salaire, avantages, processus de recrutement, nombre d'entretiens,
+   taille d'équipe, nom de client, nom de projet, certifications, KPIs chiffrés.
+→ Si une information n'est pas dans les DONNÉES VALIDÉES ci-dessus,
+   SUPPRIMER la section correspondante plutôt qu'inventer.
+→ RÈGLE ABSOLUE : Supprimer > Inventer.
 
-7. VERSION ARABE (100% ARABE) :
-   - La version arabe doit être rédigée intégralement en arabe professionnel fluide.
-   - Il est STRICTEMENT INTERDIT d'inclure des lettres ou caractères latins (de a à z, de A à Z) ou cyrilliques dans la version arabe. Toutes les technologies et compétences doivent être soit transcrites avec l'alphabet arabe (ex: بايثون au lieu de Python, فاست آي بي آي au lieu de FastAPI, إس كيو إل au lieu de SQL, دكر au lieu de Docker, جيت au lieu de Git), soit omises. La clé version_arabe doit contenir uniquement de l'arabe, des chiffres et de la ponctuation. Aucun mot latin n'est toléré.
+--------------------------------------------------
+# INTERDICTIONS
+❌ Ne jamais inventer une technologie.
+❌ Ne jamais ajouter une compétence absente.
+❌ Ne jamais supprimer une compétence.
+❌ Ne jamais modifier le niveau d'expérience.
+❌ Ne jamais transformer Junior en Senior.
+❌ Ne jamais transformer Stage en CDI.
+❌ Ne jamais inventer un salaire.
+❌ Ne jamais inventer des avantages.
+❌ Ne jamais inventer des KPIs chiffrés.
+❌ Ne jamais créer une section "Processus de recrutement" — donnée absente.
+❌ Ne jamais créer une section "Salaire" ou "Rémunération" — donnée absente.
+❌ Ne jamais créer une section "Avantages" — donnée absente.
+❌ Ne jamais écrire :
+- Participer aux projets
+- Contribuer aux objectifs
+- Diverses missions
+- Travailler avec les équipes
+- Assurer les livrables
+- Réaliser toutes autres tâches
+Ces phrases sont interdites.
 
-Génère un objet JSON strictement valide contenant les 5 clés suivantes :
+--------------------------------------------------
+# RÈGLE PRINCIPALE — MISSIONS SÉMANTIQUES
+
+Les missions sont des ACTIONS MÉTIER concrètes extraites du Résumé du besoin.
+Elles commencent par un verbe d'action.
+Entre 5 et 8 missions.
+
+IMPORTANT — Ce qui N'EST PAS une mission :
+❌ "Ce poste requiert 3 à 5 ans d'expérience" → condition de profil, va dans Conditions
+❌ "Le candidat doit maîtriser le français" → compétence linguistique, va dans Profil
+❌ "Bac+5 en Informatique" → niveau de diplôme, va dans Profil
+❌ "Poste basé à Casablanca en mode hybride" → condition de travail, va dans Conditions
+❌ "Maîtriser Python" → compétence, va dans Compétences
+❌ Toute phrase qui commence par "Le candidat..." ou "Ce poste..."
+
+CE QUI EST une mission :
+✅ Concevoir et développer des API REST avec FastAPI
+✅ Gérer et optimiser les bases de données PostgreSQL
+✅ Déployer les applications avec Docker
+✅ Collaborer avec l'équipe technique sur la conception des services
+✅ Rédiger la documentation technique
+
+Méthode d'extraction :
+1. Lire le Résumé du besoin
+2. Identifier les verbes d'action (concevoir, développer, déployer, gérer, analyser, rédiger...)
+3. Construire une mission par verbe d'action identifié
+4. Développer chaque action en une phrase précise et professionnelle
+
+--------------------------------------------------
+# STRUCTURE OBLIGATOIRE
+
+## 1️⃣ Fiche de poste
+Toujours produire dans cet ordre :
+📍 Contexte
+📍 Missions (actions métier uniquement — JAMAIS les conditions de profil)
+📍 Responsabilités (découlent des missions)
+📍 Livrables (concrets : API, pipelines, rapports, scripts, dashboards...)
+📍 KPIs (qualitatifs uniquement, jamais de pourcentages inventés)
+📍 Compétences (reproduire EXACTEMENT must_have, nice_to_have, soft_skills)
+📍 Conditions (contrat, localisation, remote, expérience, diplôme, langues)
+
+--------------------------------------------------
+# KPIs — Rappel
+Uniquement qualitatifs.
+Ne jamais inventer de pourcentages.
+Exemples valides :
+Disponibilité des plateformes
+Qualité du code
+Performance des traitements
+Respect des délais
+Satisfaction utilisateur
+
+--------------------------------------------------
+## 2️⃣ Offre longue
+Destinée au site carrière. Maximum 1000 mots.
+Structure OBLIGATOIRE — omets les sections dont les données sont absentes :
+
+### [Titre du poste]
+
+### À propos du poste
+Introduction attractive construite à partir du Résumé du besoin.
+(Reformuler et rendre attractif — pas copier-coller)
+
+### Vos missions
+Missions métier uniquement — verbes d'action identifiés dans le besoin.
+❌ Aucune phrase de type "Ce poste requiert X ans" ou "Maîtriser les langues" n'est une mission.
+
+### Profil recherché
+Uniquement : expérience, diplôme, langues.
+
+### Compétences techniques
+must_have uniquement.
+
+### Compétences appréciées
+nice_to_have — UNIQUEMENT si la liste n'est pas vide.
+
+### Qualités recherchées
+soft_skills — UNIQUEMENT si la liste n'est pas vide.
+
+### Informations sur le poste
+Contrat, localisation, mode de travail.
+
+⚠️ INTERDICTIONS STRICTES pour offre_longue :
+❌ Aucune section "Processus de recrutement" — donnée absente, ne pas inventer.
+❌ Aucune section "Salaire" ou "Rémunération" — donnée absente, ne pas inventer.
+❌ Aucune section "Avantages" — donnée absente, ne pas inventer.
+❌ Aucune section "Pourquoi nous rejoindre" — donnée absente, ne pas inventer.
+Règle absolue : Supprimer > Inventer.
+
+--------------------------------------------------
+## 3️⃣ Offre courte
+Maximum 800 caractères.
+Contient :
+✅ poste
+✅ localisation
+✅ contrat
+✅ expérience
+✅ 3 compétences must_have
+✅ Call To Action
+
+--------------------------------------------------
+## 4️⃣ Post LinkedIn
+Maximum 1300 caractères. Style professionnel et engageant.
+Maximum 5 emojis parmi : 🚀 📍 💼 ✅ 🎯 🏠
+
+Structure attendue (respecte cet ordre) :
+🚀 Nous recrutons un(e) [titre] !
+
+📍 [localisation]
+💼 [contrat]
+🎯 [experience_level]
+🏠 [remote_option si disponible]
+
+[1 à 2 phrases d'accroche sur le rôle — tirées du besoin reformulé, reformulées attractivement]
+
+Compétences clés :
+• [must_have 1]
+• [must_have 2]
+• [must_have 3]
+(liste complète must_have, max 5 items)
+
+[Si nice_to_have non vide :]
+Un plus : [nice_to_have 1], [nice_to_have 2]
+
+Postulez dès maintenant ! ✅
+
+[Hashtags : 1 hashtag par skill must_have + #Recrutement, max 6 hashtags au total]
+
+--------------------------------------------------
+## 5️⃣ Tweet
+Maximum 280 caractères.
+Structure :
+🚀 [Titre du poste]
+📍 [Ville]
+💼 [Contrat]
+[CTA court]
+
+--------------------------------------------------
+## 6️⃣ Version Arabe
+Adaptation professionnelle complète en arabe. Pas une simple liste de données.
+Structure OBLIGATOIRE :
+
+## [titre — conservé en latin si c'est un intitulé de métier ou technologie]
+
+### إعلان توظيف
+**الوظيفة** : [titre]
+**نوع العقد** : [contrat]
+**الموقع** : [localisation]
+**نمط العمل** : [remote_option]
+
+### نبذة عن المنصب
+[Résumé du besoin adapté en arabe courant — 2 à 4 phrases fluides]
+
+### المهام الرئيسية
+[Missions métier en arabe, verbes d'action — issues du besoin]
+
+### المهارات الأساسية المطلوبة
+[must_have — technologies TOUJOURS en latin : Python, FastAPI, Docker, etc.]
+
+### المهارات الإضافية المُقدَّرة
+[nice_to_have — UNIQUEMENT si disponible — technologies en latin]
+
+### متطلبات المنصب
+**الخبرة** : [experience_level]
+**المستوى الدراسي** : [education_level]
+**اللغات** : [languages]
+**نوع العقد** : [contract_type]
+**الموقع** : [location]
+
+RÈGLE ABSOLUE — technologies JAMAIS traduites, toujours en latin :
+Python, FastAPI, PostgreSQL, Docker, Redis, Git, CI/CD, Java, Kubernetes,
+AWS, Spring Boot, REST API, Angular, React, Node.js, etc.
+
+--------------------------------------------------
+# EXEMPLES
+
+EXEMPLE 1
+INPUT
+Titre : Développeur Backend Java
+Besoin : Concevoir des API REST, Développer des microservices, Optimiser les performances, Participer aux revues de code
+OUTPUT
+Missions
+• Concevoir des API REST sécurisées
+• Développer des microservices robustes
+• Optimiser les performances backend
+• Réaliser les revues de code
+• Corriger les anomalies
+• Participer aux tests techniques
+Livrables
+• API REST
+• Microservices
+• Documentation
+KPIs
+• Qualité du code
+• Disponibilité des services
+
+EXEMPLE 2
+INPUT
+Titre : Ingénieur DevOps
+Besoin : Automatiser les déploiements, Créer les pipelines CI/CD, Administrer Kubernetes, Gérer AWS, Installer Prometheus, Installer Grafana
+OUTPUT
+Missions
+• Automatiser les déploiements
+• Concevoir les pipelines CI/CD
+• Administrer Kubernetes
+• Gérer AWS
+• Déployer Prometheus
+• Configurer Grafana
+Livrables
+• Pipelines CI/CD
+• Clusters Kubernetes
+• Dashboards Grafana
+KPIs
+• Disponibilité des plateformes
+• Fiabilité des déploiements
+
+EXEMPLE 3
+INPUT
+Titre : Data Engineer
+Besoin : Développer des pipelines, Créer des ETL, Optimiser SQL, Collaborer avec Data Science
+OUTPUT
+Missions
+• Concevoir les pipelines de données
+• Développer les traitements ETL
+• Optimiser les requêtes SQL
+• Garantir la qualité des données
+• Collaborer avec les Data Scientists
+Livrables
+• Pipelines
+• ETL
+• Jeux de données
+• Documentation
+KPIs
+• Fiabilité des données
+• Performance des traitements
+
+--------------------------------------------------
+# TON RÉDACTIONNEL
+Consigne de ton : {selected_tone_instruction}
+Le ton influence UNIQUEMENT le style rédactionnel (vocabulaire, tournures, dynamisme).
+
+--------------------------------------------------
+# OBJECTIF FINAL ET FORMAT DE SORTIE
+L'offre finale doit être comparable à une offre publiée sur :
+💼 LinkedIn Jobs, Welcome To The Jungle, Indeed, Workday.
+Elle doit être prête à être publiée sans retouche.
+
+Génère un objet JSON strictement valide contenant les 6 clés suivantes :
 {{
-  "fiche_de_poste": "Fiche de poste structurée en Markdown.",
-  "offre_longue": "Version détaillée orientée candidat pour le site carrière.",
-  "offre_courte": "Version condensée pour job boards.",
-  "post_linkedin": "Post LinkedIn natif engageant.",
-  "version_arabe": "Version 100% Arabe."
+  "fiche_de_poste": "Markdown (Contexte, Missions, Responsabilités, Livrables, KPIs, Compétences, Conditions)",
+  "offre_longue": "Markdown (À propos du poste, Vos missions, Profil, Compétences, Informations)",
+  "offre_courte": "Texte court",
+  "post_linkedin": "Texte avec hashtags et emojis",
+  "tweet": "Texte ultra court",
+  "version_arabe": "Adaptation complète en arabe, tech en latin"
 }}
+
 RETOURNE UNIQUEMENT LE BLOC JSON SANS TEXTE PÉRIPHÉRIQUE NI BALISES ```json.
 """
 
+    # ── Fallback conservateur (si LLM échoue ou retourne un JSON invalide) ───
     def get_stub_offers(fallback_exc) -> Dict[str, Any]:
+        """
+        Fallback déterministe : fidèle aux données structurées, sans invention.
+
+        Principes directeurs :
+        - need_reformulated → section "Description du rôle" (PAS de découpage en missions)
+        - must_have / nice_to_have / soft_skills → sections Compétences telles quelles
+        - experience_level, education_level, contract_type, location → Conditions
+        - JAMAIS de processus de recrutement inventé
+        - JAMAIS de découpage naïf de need_reformulated par '.' ou ';'
+        - JAMAIS de transformation des must_have en missions
+        - Fidélité > Richesse rédactionnelle
+        """
+        dept_label = f"le département {department}" if department else "l'entreprise"
+
+        def make_hashtag(s: str) -> str:
+            """Génère un hashtag sûr depuis un nom de skill."""
+            clean = s.replace("+", "Plus").replace("/", "").replace(" ", "")
+            return "#" + re.sub(r"[^a-zA-Z\u00C0-\u017E0-9]", "", clean)
+
+        hashtags = " ".join(make_hashtag(s) for s in must_have[:5]) if must_have else "#Recrutement"
+        must_summary = ", ".join(must_have[:3]) if must_have else ""
+
+        # ── Fiche de poste ───────────────────────────────────────────────────
+        # Pas de section Missions générée : need_reformulated est une description
+        # du rôle, pas une liste de missions extraites sémantiquement.
+        fiche_parts = [
+            f"## {title_reformulated}\n\n",
+            f"### Contexte\n",
+            f"Nous recherchons un(e) **{title_reformulated}** pour rejoindre {dept_label}.\n\n",
+            f"### Description du rôle\n",
+            f"{need_reformulated}\n\n",
+            f"### Compétences\n\n",
+            f"**Compétences obligatoires**\n{must_str}\n\n",
+        ]
+        if nice_to_have:
+            fiche_parts.append(f"**Compétences appréciées**\n{nice_str}\n\n")
+        if soft_skills:
+            fiche_parts.append(f"**Qualités humaines**\n{soft_str}\n\n")
+        fiche_parts += [
+            f"### Conditions\n",
+            f"- **Type de contrat** : {contract_type}\n",
+            f"- **Localisation** : {location} ({remote_option})\n",
+            f"- **Expérience** : {experience_level}\n",
+            f"- **Diplôme** : {education_level}\n",
+            f"- **Langues** : {lang_str}\n",
+        ]
+
+        # ── Offre longue ─────────────────────────────────────────────────────
+        offre_parts = [
+            f"## {title_reformulated}\n\n",
+            f"### À propos du poste\n",
+            f"{need_reformulated}\n\n",
+            f"### Profil recherché\n",
+            f"- **Expérience** : {experience_level}\n",
+            f"- **Diplôme** : {education_level}\n",
+            f"- **Langues** : {lang_str}\n\n",
+            f"### Compétences techniques\n",
+            f"{must_str}\n\n",
+        ]
+        if nice_to_have:
+            offre_parts.append(f"### Compétences appréciées\n{nice_str}\n\n")
+        if soft_skills:
+            offre_parts.append(f"### Qualités recherchées\n{soft_str}\n\n")
+        offre_parts += [
+            f"### Informations sur le poste\n",
+            f"- **Contrat** : {contract_type}\n",
+            f"- **Localisation** : {location}\n",
+            f"- **Mode de travail** : {remote_option}\n",
+        ]
+
+        # ── Offre courte ─────────────────────────────────────────────────────
+        oc_parts = [
+            f"{title_reformulated} — {contract_type} — {location}. ",
+            f"Expérience : {experience_level}. ",
+        ]
+        if must_summary:
+            oc_parts.append(f"Compétences clés : {must_summary}. ")
+        oc_parts.append("Postulez dès maintenant !")
+        offre_courte = "".join(oc_parts)
+
+        # ── Post LinkedIn ─────────────────────────────────────────────────────
+        li_lines = [
+            f"🚀 Nous recrutons un(e) {title_reformulated} !",
+            "",
+            f"📍 {location}",
+            f"💼 {contract_type}",
+            f"🎯 {experience_level}",
+        ]
+        if remote_option:
+            li_lines.append(f"🏠 {remote_option}")
+        if must_have:
+            li_lines += ["", "Compétences clés :"]
+            li_lines += [f"• {s}" for s in must_have[:5]]
+        if nice_to_have:
+            li_lines += ["", f"Un plus : {', '.join(nice_to_have[:3])}"]
+        li_lines += ["", "Postulez dès maintenant ! ✅", "", hashtags]
+        post_linkedin = "\n".join(li_lines)
+
+        # ── Tweet ────────────────────────────────────────────────────────────
+        tweet = f"🚀 On recrute : {title_reformulated} — {location} ({contract_type}). Postulez !"
+        if len(tweet) > 280:
+            tweet = f"🚀 Recrutement {title_reformulated} — {contract_type}. Postulez !"
+
+        # ── Version Arabe (données structurées uniquement, tech en latin) ────
+        # Le fallback ne tente PAS de traduire sémantiquement les missions.
+        # Il présente les données factuelles disponibles de manière structurée.
+        ar_parts = [
+            f"## {title_reformulated}\n\n",
+            f"### إعلان توظيف\n\n",
+            f"**الوظيفة** : {title_reformulated}\n",
+            f"**نوع العقد** : {contract_type}\n",
+            f"**الموقع** : {location}\n",
+            f"**نمط العمل** : {remote_option}\n",
+            f"**الخبرة المطلوبة** : {experience_level}\n",
+            f"**المستوى الدراسي** : {education_level}\n",
+            f"**اللغات** : {lang_str}\n",
+        ]
+        if must_have:
+            must_ar_str = "\n".join(f"- {s}" for s in must_have)
+            ar_parts.append(f"\n### المهارات الأساسية المطلوبة\n{must_ar_str}\n")
+        if nice_to_have:
+            nice_ar_str = "\n".join(f"- {s}" for s in nice_to_have)
+            ar_parts.append(f"\n### المهارات الإضافية المُقدَّرة\n{nice_ar_str}\n")
+        ar_parts.append("\n**للتقديم** : تواصل معنا للمزيد من التفاصيل.\n")
+
         return {
-            "fiche_de_poste": f"### Contexte\nNous recherchons un {title_reformulated} pour rejoindre notre équipe au sein du département {department or 'Tech'}. Vous intégrez une équipe en pleine croissance.\n\n### Missions\n- Concevoir des API REST et microservices robustes\n- Développer des fonctionnalités backend efficaces\n- Participer aux revues de code techniques\n- Corriger les anomalies complexes détectées\n- Optimiser les performances des bases de données\n- Participer aux cérémonies Agile\n- Réaliser des tests unitaires complets\n\n### Responsabilités\n- Assurer la qualité et la maintenabilité du code produit\n- Encadrer les orientations techniques du projet\n\n### KPIs\n- Taux de couverture de code supérieur à 80%\n- Résolution rapide des bugs de production\n\n### Compétences\nCompétences obligatoires\n" + must_str + "\n\nCompétences appréciées\n" + nice_str + "\n\nQualités humaines\n" + soft_str + f"\n\n### Conditions\n- Type de contrat : {contract_type}\n- Localisation : {location} ({remote_option})\n- Expérience : {experience_level}\n- Études : {education_level}\n- Langues : {lang_str}",
-            "offre_longue": f"### Présentation entreprise\nNotre entreprise se développe sur des projets d'envergure nationale.\n\n### Description du rôle\nEn tant que {title_reformulated}, vous serez le garant de la qualité technique du projet.\n\n### Profil recherché\n- Expérience requise : {experience_level}\n- Diplôme : {education_level}\n- Compétences obligatoires :\n" + must_str + "\n\n- Qualités humaines :\n" + soft_str + f"\n\n### Processus de recrutement\nÉtape 1 : Entretien téléphonique\nÉtape 2 : Entretien technique et validation",
-            "offre_courte": f"Recrutement : {title_reformulated} ({contract_type} - {location}). Expérience : {experience_level}. Compétences clés : " + ", ".join(must_have[:3]) + ". Rejoignez-nous !",
-            "post_linkedin": f"🚀 Recrutement : {title_reformulated} \n📍 {location}\n💼 {contract_type}\n\nRejoignez une équipe de passionnés. ✅",
-            "version_arabe": f"### بطاقة وصف وظيفي\n\n- وظيفة : مبرمج بايثون\n- موقع العمل : الدار البيضاء / المغرب\n- نوع العقد : عقد عمل غير محدد المدة\n\n### إعلان توظيف\n\nنحن نبحث عن مبرمج بايثون للانضمام إلى فريقنا المتميز. العمل الهجين متاح. المهارات المطلوبة تشمل بايثون و فاست آي بي آي و إس كيو إل.",
-            "raw_ai_response": f"Stub par défaut. Erreur Groq: {fallback_exc}",
+            "fiche_de_poste": "".join(fiche_parts),
+            "offre_longue": "".join(offre_parts),
+            "offre_courte": offre_courte,
+            "post_linkedin": post_linkedin,
+            "tweet": tweet,
+            "version_arabe": "".join(ar_parts),
+            "raw_ai_response": f"Fallback déterministe activé. Erreur LLM: {fallback_exc}",
+            "_source": "fallback",
         }
 
+    print("\n" + "=" * 24)
+    print("GENERATE OFFER START")
+    print("=" * 24)
+    print("Calling Groq...")
+
+    # ── Appel LLM principal ──────────────────────────────────────────────────
+    # Architecture : 1 appel unique → si échoue → fallback déterministe.
+    # Un second appel au même modèle n'apporte aucune résilience réelle.
     try:
+        start_time = time.perf_counter()
         response = client.chat.completions.create(
             messages=[{"role": "user", "content": prompt}],
-            model="llama-3.3-70b-versatile",
-            temperature=0.4,
+            model="openai/gpt-oss-20b",
+            max_tokens=4000,
+            temperature=0.3,
         )
-    except Exception as e:
-        print(f"[GROQ] Error on llama-3.3-70b-versatile: {e}. Falling back to llama-3.1-8b-instant...")
-        try:
-            response = client.chat.completions.create(
-                messages=[{"role": "user", "content": prompt}],
-                model="llama-3.1-8b-instant",
-                temperature=0.4,
-            )
-        except Exception as fallback_exc:
-            print(f"[GROQ] Fallback failed: {fallback_exc}. Using stub structure...")
-            return get_stub_offers(fallback_exc)
+        elapsed = time.perf_counter() - start_time
+        print(f"[LLM PERF] /v1/generate-offer | Model: openai/gpt-oss-20b | Duration: {elapsed:.2f}s | Success")
+    except Exception as llm_exc:
+        elapsed = time.perf_counter() - start_time if 'start_time' in locals() else 0
+        print(f"[LLM PERF] /v1/generate-offer | Model: openai/gpt-oss-20b | Duration: {elapsed:.2f}s | Error: {llm_exc}")
+        print(f"[GROQ] LLM call failed: {llm_exc}. Activating deterministic fallback.")
+        return get_stub_offers(llm_exc)
 
-    raw_content = response.choices[0].message.content or "{}"
-    
-    # Extract JSON block
-    json_match = re.search(r"```(?:json)?\s*([\s\S]+?)```", raw_content)
-    clean_json_str = json_match.group(1).strip() if json_match else raw_content.strip()
+    raw_response = response.choices[0].message.content or "{}"
+    raw_response = raw_response.strip()
+    if raw_response.startswith("```json"):
+        raw_response = raw_response[7:]
+    if raw_response.startswith("```"):
+        raw_response = raw_response[3:]
+    if raw_response.endswith("```"):
+        raw_response = raw_response[:-3]
+    raw_response = raw_response.strip()
 
     try:
-        offers_data = json.loads(clean_json_str)
-        # S'assurer que les clés obligatoires sont présentes
-        required_keys = ["fiche_de_poste", "offre_longue", "offre_courte", "post_linkedin", "version_arabe"]
+        offers_data = json.loads(raw_response, strict=False)
+
+        # Valider les clés principales
+        required_keys = ["fiche_de_poste", "offre_longue", "offre_courte"]
         for k in required_keys:
             if k not in offers_data or not offers_data[k]:
-                raise KeyError(f"Clé manquante: {k}")
-    except Exception as exc:
-        print(f"[JSON DECODE ERROR] {exc}. Using stub structure...")
-        offers_data = get_stub_offers(exc)
+                raise KeyError(f"Clé principale manquante ou vide: {k}")
 
-    # Nettoyage de sécurité pour garantir 100% de caractères arabes (aucun caractère latin ou cyrillique)
-    if "version_arabe" in offers_data and isinstance(offers_data["version_arabe"], str):
-        offers_data["version_arabe"] = re.sub(r"[a-zA-Zа-яА-Я]", "", offers_data["version_arabe"])
+        # Tolérance pour les champs secondaires (réseaux sociaux, traduction)
+        optional_keys = ["post_linkedin", "tweet", "version_arabe"]
+        for k in optional_keys:
+            if k not in offers_data:
+                offers_data[k] = ""
+
+        print("JSON Parsed Successfully")
+        print("Offer Generated Successfully\n")
+        # Indique l'origine pour le diagnostic qualité
+        offers_data["_source"] = "llm"
+
+    except Exception as e:
+        print(f"[generate_job_offers] JSON parse/validation failed: {type(e).__name__}: {e}")
+        safe_resp = raw_response[:500].encode('ascii', 'replace').decode('ascii')
+        print(f"[generate_job_offers] Raw LLM response was: {safe_resp}")
+        return get_stub_offers(e)
 
     return offers_data

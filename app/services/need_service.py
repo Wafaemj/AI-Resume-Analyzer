@@ -1,13 +1,14 @@
 import os
 import json
 import re
+import time
 from typing import List, Optional, Dict, Any
 from groq import Groq
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 def create_chat_completion(client, **kwargs):
-    model = kwargs.get("model", "llama-3.3-70b-versatile")
+    model = kwargs.get("model", "openai/gpt-oss-20b")
     try:
         return client.chat.completions.create(**kwargs)
     except Exception as e:
@@ -69,7 +70,7 @@ def analyze_job_need(
     nice_have_str = ", ".join(nice_to_have_skills) if nice_to_have_skills else "Non spécifié"
     lang_str = ", ".join(languages) if languages else "Non spécifié"
 
-    prompt = f"""Tu es un Expert Senior en Recrutement et Talent Acquisition spécialisé dans le marché IT et RH (au Maroc et à l'international).
+    prompt = f"""Tu es un Expert Senior en Recrutement et Talent Acquisition spécialisé dans le recrutement multi-secteurs (IT, RH, Finance, Commerce, Marketing, Logistique, Santé, Industrie, etc.).
 
 Analyse la saisie suivante d'un besoin de recrutement effectuée par un recruteur :
 
@@ -86,24 +87,24 @@ Analyse la saisie suivante d'un besoin de recrutement effectuée par un recruteu
 - Télétravail : {remote_option or 'Hybride'}
 - Niveau d'expérience requis : {experience_level or 'Non précisé'}
 - Niveau d'études requis : {education_level or 'Non précisé'}
-- Compétences obligatoires (Must-have) : {must_have_str}
-- Compétences souhaitées (Nice-to-have) : {nice_have_str}
+- Compétences obligatoires (Must-have) fournies par le recruteur : {must_have_str}
+- Compétences souhaitées (Nice-to-have) fournies par le recruteur : {nice_have_str}
 - Langues requises : {lang_str}
 - Description brute / remarques du recruteur : {raw_description or 'Aucune description complémentaire'}
 ---
 
-Ton rôle est d'analyser ce besoin et de produire un objet JSON strictement valide au format suivant :
+Ton rôle est de réaliser une VÉRITABLE VALIDATION MÉTIER de ce besoin (et non une simple reformulation) et de produire un objet JSON strictement valide au format suivant :
 
 {{
   "incoherences": [
-    "Liste des contradictions réelles et incompatibilités majeures détectées entre le titre, l'expérience, le diplôme et les compétences (ex: titre Senior avec 0 an d'exp, stage exigeant un Master + 5 ans, diplôme ou titre incompatible avec le contrat). Si aucune contradiction, cette liste doit être strictement vide []."
+    "Liste des contradictions réelles et incompatibilités majeures détectées. Si aucune contradiction, cette liste doit être strictement vide []."
   ],
   "skills": {{
     "must_have": [
-      "Liste des compétences techniques/fonctionnelles obligatoires indispensables au poste (ex: Python, FastAPI, SQL) qui n'ont pas été mentionnées."
+      "Liste des compétences techniques/fonctionnelles obligatoires indispensables et PARFAITEMENT COHÉRENTES avec le métier."
     ],
     "nice_to_have": [
-      "Liste des compétences techniques/outils secondaires et appréciés (ex: Docker, Kubernetes, AWS) qui n'ont pas été mentionnées."
+      "Liste des compétences techniques/outils secondaires et appréciés, mais non bloquants, cohérents avec le métier."
     ],
     "soft_skills": [
       "Liste des compétences comportementales/humaines clés (ex: Communication, Autonomie, Travail d'équipe)."
@@ -113,48 +114,90 @@ Ton rôle est d'analyser ce besoin et de produire un objet JSON strictement vali
     "niveau": "Rare" | "Compétitif" | "Abondant",
     "explication": "Brève explication de la difficulté d'embauche de ce profil sur le marché (2-3 phrases)."
   }},
-  "titre_reformule": "Version normalisée, attractive et cohérente du titre du poste (corrigée s'il y a des incohérences)",
-  "besoin_reformule": "Reformulation professionnelle, claire et structurée du besoin du poste (corrigée s'il y a des incohérences, 3-5 phrases décrivant les enjeux et le rôle)."
+  "titre_reformule": "Version normalisée et professionnelle du titre du poste, FIDÈLE à l'intention dominante du recruteur.",
+  "besoin_reformule": "Reformulation professionnelle, claire et structurée du besoin du poste, FIDÈLE au positionnement et à la séniorité exprimés par le recruteur (3-5 phrases décrivant les enjeux et le rôle)."
 }}
 
-RÈGLES CRITIQUES D'ANALYSE ET DE RÉSOLUTION DES INCOHÉRENCES :
-1. Quand une incohérence est détectée, NE REFORMULE PAS le besoin ou le titre en gardant l’incohérence. Propose une version réaliste et cohérente du besoin.
-2. Résolution des contradictions et priorité des informations :
-   - Ordre de priorité des informations :
-     1. Description brute / remarques du recruteur (Priorité absolue)
-     2. Titre du poste
-     3. Niveau d'expérience
-     4. Niveau d'études
-     5. Type de contrat
-     6. Compétences
-   - En cas de contradiction entre les champs, la décision doit être basée en priorité sur la description du poste.
-   - Si la description confirme le titre et le niveau d'expérience (ex: la description dit clairement "Nous recherchons un Directeur Financier Senior..." mais le contrat indique "Stage"), conserve ces informations dans `titre_reformule` et `besoin_reformule`. Signale uniquement le champ contradictoire (ex: type de contrat "Stage") dans la liste des `incoherences` sans modifier le besoin ou le titre pour correspondre au contrat erroné.
-   - Si la description ou les remarques confirment le contrat (ex: la description dit "Nous recherchons un stagiaire..." mais le titre contient "Senior"), alors reformule le titre de manière cohérente avec un stage (ex: "Stagiaire PFE" ou "Stage de fin d'études") sans garder la mention "Senior" ou "Expert" dans `titre_reformule` et `besoin_reformule`, et ajoute l'incohérence dans `incoherences`.
-   - Ne modifie jamais automatiquement le titre ou le besoin pour les faire correspondre au contrat si la description indique clairement un autre besoin.
-   - Ne reformule le titre ou le besoin que lorsqu'une correction est certaine. Si plusieurs interprétations sont possibles, conserve l'intention exprimée dans la description et demande une validation humaine via la liste des `incoherences`.
-3. L'absence d'informations (comme des compétences obligatoires ou souhaitées manquantes/vides, absence d'années d'expérience précises, absence de diplôme spécifique) N'EST PAS une incohérence. C'est une opportunité d'enrichissement automatique. Ne mets JAMAIS ces éléments dans la liste `incoherences`. Cette liste doit être strictement vide s'il n'y a pas de contradiction logique majeure.
+=== RÈGLE FONDAMENTALE : CORRECTION vs INCOHÉRENCE MÉTIER ===
+
+Tu DOIS distinguer deux situations très différentes :
+
+A) CORRECTION / NORMALISATION (à appliquer silencieusement, SANS ajouter d'incohérence) :
+   - Faute d'orthographe ou de grammaire
+   - Casse incorrecte
+   - Formulation peu professionnelle
+   - Abréviation à développer
+   - Amélioration rédactionnelle SANS modification du sens ni du niveau de séniorité
+
+B) INCOHÉRENCE MÉTIER (à signaler OBLIGATOIREMENT dans `incoherences`, JAMAIS à corriger silencieusement) :
+   - Poste Senior/Expert/Directeur avec niveau d'expérience débutant ou 0-1 an
+   - Stage avec 5+ ans d'expérience requis
+   - Directeur avec contrat de stage alors que la description confirme un poste de direction
+   - Titre et description RH mais compétences obligatoires exclusivement techniques (Kubernetes, FastAPI, Docker)
+   - Poste comptable avec compétences obligatoires totalement étrangères à la comptabilité
+   - Toute contradiction majeure entre titre, description, expérience, contrat ou compétences
+
+RÈGLE ABSOLUE : Une incohérence métier ne doit JAMAIS être masquée en modifiant silencieusement `titre_reformule` ou `besoin_reformule`. Par exemple, si le titre est "Responsable RH Senior" et l'expérience est "0-1 an", tu ne dois PAS supprimer "Senior" du titre pour rendre le besoin artificiellement cohérent. Tu dois conserver "Senior" et SIGNALER la contradiction dans `incoherences`.
+
+=== RÈGLE DE PRIORITÉ CONCORDANTE ===
+
+Quand plusieurs champs sont cohérents entre eux et qu'un seul champ les contredit, l'intention dominante est déterminée par les champs concordants.
+
+Exemple 1 :
+  titre = "Responsable RH Senior"
+  description = "Nous recherchons un Responsable RH Senior..."
+  experience_level = "0 à 1 an"
+→ Le titre ET la description confirment "Senior". Conserve "Senior" dans titre_reformule et besoin_reformule. Signale experience_level comme contradictoire dans incoherences.
+
+Exemple 2 :
+  titre = "Responsable RH Senior"
+  description = "Nous recherchons un stagiaire PFE RH qui assistera l'équipe..."
+  contract_type = "Stage"
+  experience_level = "Débutant"
+→ La description, le contrat et l'expérience indiquent clairement un stage. Reformule le titre vers "Stagiaire RH" ou "Stagiaire PFE RH" et signale le titre original comme incohérent.
+
+RÈGLES MÉTIER OBLIGATOIRES POUR LA VALIDATION DES COMPÉTENCES (SKILLS) :
+1. NE FAIS PLUS AVEUGLÉMENT CONFIANCE aux compétences fournies par le recruteur dans Must Have et Nice To Have. Elles doivent être VALIDÉES.
+2. Raisonne comme un recruteur senior : analyse simultanément le titre, la description, le département, l'expérience et les technologies citées. Détermine si chaque compétence saisie est pertinente, secondaire ou totalement incompatible.
+3. INCOMPATIBILITÉ DE COMPÉTENCES : Si une compétence saisie est MANIFESTEMENT INCOMPATIBLE avec le métier visé (ex: Kubernetes pour un poste RH, Django pour un Contrôleur de Gestion, Photoshop pour un Backend Python) ET que la description ne justifie pas sa présence, alors :
+   - RETIRE-la des listes must_have et nice_to_have.
+   - SIGNALE cette incompatibilité dans `incoherences` (ex: "Les compétences Kubernetes, FastAPI et Docker sont incompatibles avec un poste de Responsable RH et ne sont justifiées par aucun élément de la description.").
+   Ne déplace PAS simplement une compétence incompatible vers nice_to_have pour éviter de la mettre dans must_have. Une compétence incompatible reste une incohérence.
+4. RECLASSIFICATION : Si une compétence saisie est cohérente avec le métier mais secondaire (ex: Kubernetes pour un développeur Python), tu es libre de la déclasser dans nice_to_have. Ceci n'est PAS une incohérence.
+5. ENRICHISSEMENT AUTOMATIQUE : Si des compétences évidentes pour le poste manquent, ENRICHIS automatiquement la liste avec les vraies compétences attendues sur le marché pour ce poste (ex: si le titre est "Digital Marketing Manager", ajoute SEO, SEA, Google Ads, Google Analytics même s'ils n'étaient pas fournis). Les compétences ajoutées doivent provenir des standards du métier, du titre, et de la description.
+6. CATÉGORISATION STRICTE : 
+   - Une compétence technique/métier indispensable va dans must_have.
+   - Une compétence utile mais non obligatoire va dans nice_to_have.
+   - Les qualités humaines vont UNIQUEMENT dans soft_skills.
+   - Aucune compétence ne doit apparaître dans plusieurs catégories.
+   - Limite les listes : 5 à 8 éléments pour must_have, 3 à 5 pour nice_to_have, et 4 à 6 pour soft_skills.
+
+RÈGLES CRITIQUES D'ANALYSE ET DE RÉSOLUTION DES INCOHÉRENCES (Hors Compétences) :
+1. En cas de contradiction entre les champs, détermine l'intention dominante en analysant quels champs sont concordants entre eux (règle de priorité concordante ci-dessus).
+2. Si la description confirme le titre/expérience mais un autre champ les contredit (ex: experience_level), conserve le titre/expérience dans titre_reformule et besoin_reformule et signale le champ contradictoire dans `incoherences`.
+3. Si la description confirme le contrat (ex: Stage) mais le titre est erroné (ex: Senior), reformule le titre de manière cohérente avec un stage (ex: Stagiaire PFE) et signale l'erreur de titre dans `incoherences`.
+4. L'absence d'informations (compétences manquantes, diplôme absent) N'EST PAS une incohérence. N'ajoute rien dans `incoherences` pour cela, contente-toi d'enrichir le profil intelligemment.
 
 RÈGLES STRICTES DE REFORMULATION DU TITRE ET DU BESOIN :
-1. Conservation des niveaux du titre original : Si aucune incohérence majeure n'est détectée, conserve le niveau d'expérience du titre original. Ne transforme JAMAIS automatiquement un titre en "Junior", "Mid-Level", "Senior", "Lead", "Expert", "Confirmé" ou tout autre niveau qui n'était pas explicitement fourni par le recruteur. Le titre reformulé doit rester fidèle au titre d'origine, sauf lorsqu'une incohérence réelle doit être corrigée.
-2. Rôle et limites du champ 'titre_reformule' : C'est une normalisation du titre d'origine, pas une réécriture créative. Tu peux uniquement : corriger une faute d'orthographe/grammaire, uniformiser la casse, développer une abréviation (ex : RH → Ressources Humaines), ajouter "(H/F)" si pertinent, ou corriger une incohérence logique majeure. Tu ne dois jamais modifier le niveau du poste sans justification d'une incohérence.
-3. Rôle et limites du champ 'besoin_reformule' : Son but est uniquement de réécrire les informations fournies par le recruteur dans un français professionnel, plus clair et mieux structuré. Il ne doit JAMAIS enrichir le besoin avec des informations inventées ou supposées.
-4. Interdiction d'inventer des détails : N'invente jamais de compétences techniques, frameworks, technologies, outils, localisation, mode de travail, type de contrat, salaire, avantages, responsabilités, niveau d'expérience ou niveau d'études s'ils ne sont pas explicitement présents dans les données d'entrée.
-5. Isolation des compétences suggérées : Les compétences détectées à partir du métier ne doivent apparaître QUE dans l'objet "skills". Ne les ajoute PAS dans "besoin_reformule", sauf si elles étaient déjà mentionnées par le recruteur.
-6. Respect des informations absentes : Lorsque certaines informations sont absentes (compétences, diplôme, expérience précise, langues, localisation, etc.), laisse-les absentes dans "besoin_reformule". Leur absence n'est pas une erreur et ne doit pas être compensée par des suppositions.
-7. Règles de structuration de 'skills' : Les compétences de l'objet 'skills' doivent être classées dans la bonne catégorie (techniques vs comportementales), ne comporter aucun doublon, être de simples expressions courtes de 1 à 4 mots (jamais de phrases descriptives). Respecte strictement les limites de taille par catégorie : 5 à 8 éléments pour must_have, 3 à 5 pour nice_to_have, et 4 à 6 pour soft_skills. Complète automatiquement les compétences pertinentes manquantes en fonction du titre, de la description et du métier.
+1. `titre_reformule` doit conserver le niveau de séniorité (Junior, Senior, Expert, Directeur) exprimé par l'intention dominante. Ne supprime JAMAIS un qualificatif de séniorité pour rendre le besoin artificiellement cohérent.
+2. `besoin_reformule` doit réécrire les informations fournies par le recruteur de manière professionnelle, plus claire et structurée, en conservant fidèlement le positionnement et la séniorité de l'intention dominante. Il ne doit JAMAIS inventer de salaire, d'avantages, ou de localisation s'ils ne sont pas précisés en entrée.
 
 REGLES STRICTES :
 1. Réponds UNIQUEMENT avec l'objet JSON valide, sans balises ni texte avant ou après.
-2. Sois pertinent et constructif pour aider le recruteur.
+2. Sois pertinent et constructif pour agir comme un véritable filtre de qualité.
 """
 
     try:
+        start_time = time.perf_counter()
         response = create_chat_completion(
             client,
             messages=[{"role": "user", "content": prompt}],
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-20b",
             temperature=0.3,
+            max_tokens=1500
         )
+        elapsed = time.perf_counter() - start_time
+        print(f"[LLM PERF] /v1/analyze-need | Model: openai/gpt-oss-20b | Duration: {elapsed:.2f}s | Success")
         raw_content = response.choices[0].message.content or "{}"
         
         # Extract JSON if contained inside code blocks
@@ -167,6 +210,8 @@ REGLES STRICTES :
             analysis_data = get_default_analysis(title, raw_description, raw_content)
             
     except Exception as exc:
+        elapsed = time.perf_counter() - start_time if 'start_time' in locals() else 0
+        print(f"[LLM PERF] /v1/analyze-need | Model: openai/gpt-oss-20b | Duration: {elapsed:.2f}s | Error: {exc}")
         print(f"[GROQ ERROR] Exception during analyze_job_need: {exc}")
         analysis_data = get_default_analysis(title, raw_description, f"Exception: {exc}")
         analysis_data["incoherences"] = [
@@ -293,9 +338,10 @@ REGLES STRICTES :
         "soft_skills": final_soft[:6]      # 4 à 6 recommandé
     }
 
-    # ── PROGRAMMATIC SAFETY CHECK (Stage vs Senior/Expert/Years Exp) ──────────
+    # ── PROGRAMMATIC SAFETY CHECKS ─────────────────────────────────────────────
     contract_val = (contract_type or "").lower()
     exp_val = (experience_level or "").lower()
+    title_val = (title or "").lower()
     
     is_blocking_stage_conflict = False
     if "stage" in contract_val:
@@ -305,39 +351,48 @@ REGLES STRICTES :
         if has_senior_expert or has_high_experience:
             is_blocking_stage_conflict = True
 
+    # Safety check: Titre Senior/Expert/Directeur + Expérience Débutant/0-1 an
+    is_seniority_exp_conflict = False
+    seniority_keywords = ["senior", "expert", "directeur", "directrice", "head of", "chef de"]
+    junior_keywords = ["débutant", "debutant", "junior", "0 à 1", "0-1", "moins d'un an", "moins de 1 an"]
+    title_has_seniority = any(kw in title_val for kw in seniority_keywords)
+    exp_has_junior = any(kw in exp_val for kw in junior_keywords)
+    if title_has_seniority and exp_has_junior and "stage" not in contract_val:
+        is_seniority_exp_conflict = True
+
     # ── NETTOYAGE DES FAUX POSITIFS D'INCOHÉRENCES (Informations manquantes) ──
+    # On filtre UNIQUEMENT les phrases qui signalent une ABSENCE d'information,
+    # PAS les contradictions légitimes entre champs.
     incoherences = analysis_data.get("incoherences", [])
     if not isinstance(incoherences, list):
         incoherences = [str(incoherences)]
     
+    # Patterns spécifiques indiquant une absence d'info (pas une contradiction)
+    _ABSENCE_PATTERNS = [
+        "manque de", "absence de", "absence d'",
+        "non spécifié", "non precise", "non précisé", "non précisée",
+        "non renseigné", "non renseignée",
+        "pas spécifié", "pas précisé", "pas renseigné",
+        "non fourni", "non fournie",
+        "n'a pas été", "n'est pas spécifié", "n'est pas précisé", "n'est pas renseigné",
+        "aucune compétence fourni", "aucun niveau fourni", "aucun diplôme fourni",
+        "champ vide", "donnée manquante", "information manquante",
+    ]
+    
     clean_incoherences = []
     for inc in incoherences:
-        inc_lower = str(inc).lower()
-        # Les expressions indiquant un manque/absence d'information, description, remarques, contrats standards (CDI/CDD) ou de simples descriptifs requis
-        is_false_positive = any(
-            x in inc_lower for x in [
-                "manque", "absence", "non spécifié", "non precise", "non précisé", 
-                "non renseigné", "vide", "pas spécifié", "pas précisé", "pas renseigné",
-                "aucune compétence", "aucun niveau", "non fournie", "non fourni", "aucun diplôme",
-                "description", "remarque", "cdi", "cdd", "pas clair",
-                "requis", "obligatoire", "souhaité", "exigé", "recommandé", "suggéré",
-                "niveau d'études", "niveau d'experience", "niveau d'expérience", "diplôme", "diplome"
-            ]
-        )
-        if not is_false_positive and inc.strip():
-            clean_incoherences.append(inc.strip())
+        inc_str = str(inc).strip()
+        if not inc_str:
+            continue
+        inc_lower = inc_str.lower()
+        # Vérifier si la phrase signale uniquement une absence d'information
+        is_absence_only = any(pattern in inc_lower for pattern in _ABSENCE_PATTERNS)
+        if not is_absence_only:
+            clean_incoherences.append(inc_str)
             
     analysis_data["incoherences"] = clean_incoherences
 
-    # Les avertissements de Rate Limit ne doivent pas forcer le statut MANUAL_REVIEW_REQUIRED
-    real_incoherences = [
-        inc for inc in clean_incoherences
-        if "surcharg" not in str(inc).lower() and "rate limit" not in str(inc).lower() and "429" not in str(inc).lower()
-    ]
-
     if is_blocking_stage_conflict:
-        analysis_data["status"] = "MANUAL_REVIEW_REQUIRED"
-        
         stage_incoherency_msg = f"Incohérence critique bloquante : le type de contrat est 'Stage' mais le niveau d'expérience requis est '{experience_level}'."
         
         # Check if already added to avoid duplicates
@@ -349,11 +404,30 @@ REGLES STRICTES :
         if not has_duplicate:
             clean_incoherences.append(stage_incoherency_msg)
         analysis_data["incoherences"] = clean_incoherences
+
+    if is_seniority_exp_conflict:
+        seniority_incoherency_msg = f"Le niveau d'expérience indiqué ('{experience_level}') est incompatible avec le positionnement Senior/Expert du poste '{title}'."
+        
+        # Check if already added to avoid duplicates
+        has_duplicate = any(
+            ("expérience" in str(inc).lower() or "experience" in str(inc).lower()) and 
+            ("senior" in str(inc).lower() or "expert" in str(inc).lower() or "incompatible" in str(inc).lower() or "incohéren" in str(inc).lower())
+            for inc in clean_incoherences
+        )
+        if not has_duplicate:
+            clean_incoherences.append(seniority_incoherency_msg)
+        analysis_data["incoherences"] = clean_incoherences
+
+    # Les avertissements de Rate Limit ne doivent pas forcer le statut MANUAL_REVIEW_REQUIRED
+    real_incoherences = [
+        inc for inc in clean_incoherences
+        if "surcharg" not in str(inc).lower() and "rate limit" not in str(inc).lower() and "429" not in str(inc).lower()
+    ]
+
+    # Règle déterministe pour le statut
+    if is_blocking_stage_conflict or is_seniority_exp_conflict or real_incoherences:
+        analysis_data["status"] = "MANUAL_REVIEW_REQUIRED"
     else:
-        # If no programmatic block, check if there are other real incoherences
-        if real_incoherences:
-            analysis_data["status"] = "MANUAL_REVIEW_REQUIRED"
-        else:
-            analysis_data["status"] = "ANALYZED"
+        analysis_data["status"] = "ANALYZED"
 
     return analysis_data

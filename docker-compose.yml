@@ -76,9 +76,11 @@ services:
   tunnel:
     image: ngrok/ngrok:latest
     container_name: mercure_tunnel
+    ports:
+      - "4040:4040"
     environment:
       - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
-    command: http api:8000 --domain flint-criteria-smog.ngrok-free.dev
+    command: http api:8000
     depends_on:
       - api
 

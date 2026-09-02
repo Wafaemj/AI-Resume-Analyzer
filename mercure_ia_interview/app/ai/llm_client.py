@@ -20,7 +20,7 @@ class BaseLLMClient(abc.ABC):
 class GroqLLMClient(BaseLLMClient):
     """Implémentation du client LLM pour Groq (compatible OpenAI API)."""
     
-    def __init__(self, api_key: Optional[str] = None, model: str = "llama-3.3-70b-versatile"):
+    def __init__(self, api_key: Optional[str] = None, model: str = "openai/gpt-oss-20b"):
         # On essaie de charger le .env du dossier courant, sinon celui du dossier parent
         load_dotenv()
         load_dotenv("../.env")

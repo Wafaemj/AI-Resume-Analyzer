@@ -30,6 +30,7 @@ from fastapi.responses import JSONResponse
 from app.api.routes_interview import router as interview_router
 from app.api.routes_interview_guide import router as interview_guide_router
 from app.api.routes_create_interview import router as create_interview_router
+from app.api.routes_twilio import router as twilio_router
 from app.core.config import settings
 from app.core.exceptions import MercureInterviewBaseException
 
@@ -235,6 +236,7 @@ def create_application() -> FastAPI:
     application.include_router(interview_router, prefix=settings.api_prefix)
     application.include_router(interview_guide_router, prefix=settings.api_prefix)
     application.include_router(create_interview_router, prefix=settings.api_prefix)
+    application.include_router(twilio_router, prefix=settings.api_prefix)
 
     # ── Endpoints système ──────────────────────────────────────────────────────
 

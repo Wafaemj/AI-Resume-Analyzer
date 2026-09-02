@@ -31,7 +31,7 @@ class InterviewGuideGenerator:
         else:
             self.client = Groq(api_key=self.api_key)
 
-        self.model_name = "llama-3.3-70b-versatile"
+        self.model_name = "openai/gpt-oss-20b"
 
     def generate_guide(
         self, candidate_context: dict[str, Any], duration: int

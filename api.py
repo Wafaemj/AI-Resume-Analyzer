@@ -13,12 +13,14 @@ from contextlib import asynccontextmanager
 from datetime import datetime as dt, timezone
 from typing import Optional, List
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks, Path
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse, RedirectResponse
 from pydantic import BaseModel
 from app.services.storage import minio_service
 from app.db.session import create_all_tables, SessionLocal
 from app.db.models import CandidateRecord, JobNeedRecord, JobOfferRecord
 from app.services import need_service, generator_service, publisher_service, twilio_service
+from app.schemas.candidate import CandidateSchema
+from app.services.parser_service import process_cv
 
 # Extract PDF
 from pdfminer.high_level import extract_text
@@ -154,6 +156,10 @@ app = FastAPI(
 async def health_check():
     return {"status": "ok"}
 
+@app.get("/", summary="Root Redirect")
+async def root_redirect():
+    return RedirectResponse(url="/docs")
+
 
 # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # PHASE 1 : BESOIN DE RECRUTEMENT & GÃ‰NÃ‰RATION D'OFFRES
@@ -258,6 +264,18 @@ async def analyze_need(payload: JobNeedRequest):
                 db.add(record)
             else:
                 record.title = payload.title
+                record.department = payload.department
+                record.manager = payload.manager
+                record.contract_type = payload.contract_type
+                record.start_date = payload.start_date
+                record.num_positions = payload.num_positions
+                record.location = payload.location
+                record.remote_option = payload.remote_option
+                record.experience_level = payload.experience_level
+                record.education_level = payload.education_level
+                record.must_have_skills = payload.must_have_skills
+                record.nice_to_have_skills = payload.nice_to_have_skills
+                record.languages = payload.languages
                 record.raw_description = payload.raw_description
                 record.title_reformulated = analysis.get("titre_reformule") or analysis.get("title_reformulated") or payload.title
                 record.need_reformulated = analysis.get("besoin_reformule") or analysis.get("need_reformulated") or payload.raw_description
@@ -296,6 +314,7 @@ class GenerateOfferResponse(BaseModel):
     offre_longue: str
     offre_courte: str
     post_linkedin: str
+    tweet: str
     version_arabe: str
     status: str
 
@@ -359,8 +378,8 @@ async def generate_offer(payload: GenerateOfferRequest):
         contract = need_record.contract_type or "CDI"
         loc = need_record.location or "Casablanca / Maroc"
         remote = need_record.remote_option or "Hybride"
-        exp = need_record.experience_level or "3-5 ans"
-        edu = need_record.education_level or "Bac+5"
+        exp = need_record.experience_level or "Non spécifié"
+        edu = need_record.education_level or "Non spécifié"
         langs = need_record.languages or []
 
         offers_data = generator_service.generate_job_offers(
@@ -389,6 +408,7 @@ async def generate_offer(payload: GenerateOfferRequest):
             offre_longue=offers_data.get("offre_longue", ""),
             offre_courte=offers_data.get("offre_courte", ""),
             post_linkedin=offers_data.get("post_linkedin", ""),
+            tweet=offers_data.get("tweet", ""),
             version_arabe=offers_data.get("version_arabe", ""),
             status="GENERATED",
         )
@@ -403,6 +423,7 @@ async def generate_offer(payload: GenerateOfferRequest):
             offre_longue=offers_data.get("offre_longue", ""),
             offre_courte=offers_data.get("offre_courte", ""),
             post_linkedin=offers_data.get("post_linkedin", ""),
+            tweet=offers_data.get("tweet", ""),
             version_arabe=offers_data.get("version_arabe", ""),
             status="GENERATED",
         )
@@ -691,7 +712,8 @@ def _background_parse_cv(candidate_id_str: str, storage_key: str) -> None:
             )
             chat = groq_client.chat.completions.create(
                 messages=[{"role": "user", "content": prompt}],
-                model="llama-3.3-70b-versatile",
+                model="openai/gpt-oss-20b",
+                max_tokens=4000
             )
             import json as json_module
             raw = chat.choices[0].message.content or "{}"
@@ -739,7 +761,7 @@ def _background_parse_cv(candidate_id_str: str, storage_key: str) -> None:
                     ats_score_percentage = round(ats_score_raw * 100, 2)
                     
                     # 2. Calcul du rapport IA et du score IA moyen
-                    report = get_report(text, job_desc, ats_score_raw)
+                    report, _, _ = get_report(text, job_desc, ats_score_raw)
                     report_scores = extract_scores(report)
                     ai_avg_score = sum(report_scores) / (5 * len(report_scores)) if report_scores else 0
                     ai_avg_score_percentage = round(ai_avg_score * 100, 2)
@@ -2105,7 +2127,7 @@ def calculate_similarity_bert(text1: str, text2: str) -> float:
     similarity = cosine_similarity(embeddings1, embeddings2)[0][0]
     return float(similarity)
 
-def get_report(resume: str, job_desc: str, ats_score: float) -> str:
+def get_report(resume: str, job_desc: str, ats_score: float) -> tuple[str, list[str], dict]:
     client = Groq(api_key=api_key)
 
     ats_score_percentage = f"{ats_score * 100:.2f}%"
@@ -2143,11 +2165,30 @@ For each criterion below, assign a score from 1 to 5:
 5. Seniority Match
 
 Use:
-âœ… = Strong Match
-âš ï¸ = Partial Match
-âŒ = Weak Match
+✅ = Strong Match
+⚠️ = Partial Match
+❌ = Weak Match
 
-Return your response EXACTLY in this format:
+Return your response EXACTLY as a JSON object with THREE keys:
+1. "report": A string containing the FULL markdown report exactly in the format below.
+2. "suggested_questions": A JSON array of strings, containing ONLY the interview questions generated.
+3. "parsed_data": A JSON object extracting basic metadata exactly as described below.
+
+FORMAT FOR THE "parsed_data" OBJECT:
+Must contain these EXACT keys based ONLY on the CV (do not invent):
+- "name": string or null
+- "email": string or null
+- "phone": string or null
+- "current_position": string (Dernier poste occupé) or null
+- "current_company": string (Entreprise du dernier poste) or null
+- "education": string (Diplôme le plus élevé obtenu) or null
+- "experience_years": integer (Nombre total d'années d'expérience calculé depuis le CV, 0 si non specifié)
+- "languages": array of strings or []
+- "skills": array of strings (only explicitly mentioned technical skills) or []
+- "niveau": string (JUNIOR (0-2 ans) / MID-LEVEL (3-6 ans) / SENIOR (7+ ans))
+- "domaine": string (IT / Finance / RH / Marketing / Juridique / Commercial / Logistique / Sante / Industrie / Education / Autre)
+
+FORMAT FOR THE "report" STRING:
 
 ### Evaluation Criteria
 
@@ -2247,11 +2288,44 @@ Strict rules:
 - Keep the tone professional and clear for an HR recruiter.
 """
 
-    chat_completion = client.chat.completions.create(
-        messages=[{"role": "user", "content": prompt}],
-        model="llama-3.3-70b-versatile",
-    )
-    return chat_completion.choices[0].message.content
+    try:
+        chat_completion = client.chat.completions.create(
+            messages=[{"role": "user", "content": prompt}],
+            model="openai/gpt-oss-20b",
+            max_tokens=4000
+        )
+    except Exception as e:
+        if "429" in str(e) or "rate_limit" in str(e).lower():
+            print(f"[WARN] Groq 429 Rate Limit hit. Falling back.")
+            chat_completion = client.chat.completions.create(
+                messages=[{"role": "user", "content": prompt}],
+                model="openai/gpt-oss-20b",
+                max_tokens=4000
+            )
+        else:
+            raise e
+    import json
+    raw_response = chat_completion.choices[0].message.content or "{}"
+    # Clean potential markdown JSON formatting
+    raw_response = raw_response.strip()
+    if raw_response.startswith("```json"):
+        raw_response = raw_response[7:]
+    if raw_response.startswith("```"):
+        raw_response = raw_response[3:]
+    if raw_response.endswith("```"):
+        raw_response = raw_response[:-3]
+    raw_response = raw_response.strip()
+    
+    try:
+        parsed_response = json.loads(raw_response)
+        return (
+            parsed_response.get("report", raw_response), 
+            parsed_response.get("suggested_questions", []),
+            parsed_response.get("parsed_data", {})
+        )
+    except Exception as e:
+        print(f"Failed to parse JSON from AI report: {e}")
+        return raw_response, [], {}
 
 def extract_scores(text: str) -> list[float]:
     # Regular expression pattern to find scores in the format x/5
@@ -2266,6 +2340,24 @@ class ScoreResponse(BaseModel):
     ai_analysis_report: str
     candidate_id: Optional[str] = None
     job_id: Optional[str] = None
+    parsed_data: Optional[dict] = None
+    suggested_questions: Optional[list[str]] = None
+
+@app.post("/v1/parse-cv", response_model=CandidateSchema, summary="Extract and parse a candidate's resume into structured JSON")
+async def parse_cv_endpoint(
+    resume_file: UploadFile = File(..., description="The candidate's CV (PDF, DOCX, or Image)")
+):
+    try:
+        file_bytes = await resume_file.read()
+        filename = resume_file.filename
+        content_type = resume_file.content_type
+        
+        parsed_data = process_cv(file_bytes, filename, content_type)
+        return parsed_data
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/v1/score_candidate", response_model=ScoreResponse, summary="Score a candidate's resume")
 async def score_candidate(
@@ -2301,7 +2393,7 @@ async def score_candidate(
 
     # 4. Generate AI Report
     try:
-        report = get_report(resume_text, job_description, ats_score_raw)
+        report, suggested_questions, parsed_data_raw = get_report(resume_text, job_description, ats_score_raw)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate AI analysis report: {str(e)}")
     
@@ -2362,49 +2454,40 @@ async def score_candidate(
                 ai_report=report,
             )
 
-            # Parser rapidement le CV pour extraire domaine/niveau via LLM
-            try:
-                groq_client = Groq(api_key=api_key)
-                prompt_parse = (
-                    "Tu es un expert RH. Analyse ce CV et retourne uniquement un JSON avec :\n"
-                    "nom, email, telephone, adresse, formation (liste), experience (liste avec poste/entreprise/duree), "
-                    "competences (liste), langues (liste).\n"
-                    "Ajoute aussi :\n"
-                    "- niveau : JUNIOR (0-2 ans) / MID-LEVEL (3-6 ans) / SENIOR (7+ ans)\n"
-                    "- domaine : IT / Finance / RH / Marketing / Juridique / Commercial / Logistique / Sante / Industrie / Education / Autre\n"
-                    "- hors_casablanca : true (si le candidat habite en dehors de Casablanca/Bouskoura/Mohammedia), false sinon (si rÃ©side Ã  Casablanca ou non spÃ©cifiÃ©)\n"
-                    "Retourne UNIQUEMENT le JSON.\n\nCV :\n" + resume_text[:4000]
-                )
-                chat = groq_client.chat.completions.create(
-                    messages=[{"role": "user", "content": prompt_parse}],
-                    model="llama-3.3-70b-versatile",
-                )
-                import json as _json
-                raw_parsed = chat.choices[0].message.content or "{}"
-                match_md = re.search(r"```(?:json)?\s*([\s\S]+?)```", raw_parsed)
-                parsed_data = _json.loads(match_md.group(1) if match_md else raw_parsed)
-                record.parsed_json = parsed_data
+            # Recuperer les informations extraites depuis le rapport generé
+            parsed_data = parsed_data_raw if isinstance(parsed_data_raw, dict) else {}
+            record.parsed_json = parsed_data
 
-                # Extraire domaine et niveau
-                niveau_v = str(parsed_data.get("niveau", "")).strip().upper()
-                if "JUNIOR" in niveau_v:
-                    record.niveau_detecte = "JUNIOR"
-                elif "SENIOR" in niveau_v:
-                    record.niveau_detecte = "SENIOR"
-                elif "MID" in niveau_v:
-                    record.niveau_detecte = "MID-LEVEL"
+            parsed_data_response = {
+                "name": parsed_data.get("name") or None,
+                "email": parsed_data.get("email") or None,
+                "phone": parsed_data.get("phone") or None,
+                "current_position": parsed_data.get("current_position") or None,
+                "current_company": parsed_data.get("current_company") or None,
+                "education": parsed_data.get("education") or None,
+                "experience_years": parsed_data.get("experience_years") or 0,
+                "languages": parsed_data.get("languages") or [],
+                "skills": parsed_data.get("skills") or []
+            }
 
-                domaine_v = str(parsed_data.get("domaine", "")).strip().upper()
-                if domaine_v:
-                    record.domaine = normalize_domain(domaine_v)
+            # Extraire domaine et niveau pour la BDD
+            niveau_v = str(parsed_data.get("niveau", "")).strip().upper()
+            if "JUNIOR" in niveau_v:
+                record.niveau_detecte = "JUNIOR"
+            elif "SENIOR" in niveau_v:
+                record.niveau_detecte = "SENIOR"
+            elif "MID" in niveau_v:
+                record.niveau_detecte = "MID-LEVEL"
 
-                # Nom depuis le JSON si pas fourni
-                if not record.sender_name:
-                    record.sender_name = parsed_data.get("nom") or ""
-                if not record.sender_email:
-                    record.sender_email = parsed_data.get("email") or ""
-            except Exception as parse_err:
-                print(f"[SCORE] Parsing LLM optionnel echoue : {parse_err}")
+            domaine_v = str(parsed_data.get("domaine", "")).strip().upper()
+            if domaine_v:
+                record.domaine = normalize_domain(domaine_v)
+
+            # Nom depuis le JSON si pas fourni
+            if not record.sender_name:
+                record.sender_name = parsed_data.get("name") or ""
+            if not record.sender_email:
+                record.sender_email = parsed_data.get("email") or ""
 
             db_save.add(record)
             db_save.commit()
@@ -2427,7 +2510,9 @@ async def score_candidate(
         ai_average_score_percentage=ai_avg_score_percentage,
         ai_analysis_report=report,
         candidate_id=candidate_id_saved,
-        job_id=job_id_auto
+        job_id=job_id_auto,
+        parsed_data=parsed_data_response,
+        suggested_questions=suggested_questions
     )
 
 

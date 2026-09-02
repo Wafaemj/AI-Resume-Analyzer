@@ -15,7 +15,7 @@ def main():
     print("Démarrage du flux d'authentification Google...")
     print("Une fenêtre de navigateur va s'ouvrir pour vous demander d'autoriser l'application.")
     flow = InstalledAppFlow.from_client_secrets_file(creds_path, SCOPES)
-    creds = flow.run_local_server(port=0)
+    creds = flow.run_local_server(port=8080)
     
     # Save the credentials for the next run
     with open(token_path, "w") as token:

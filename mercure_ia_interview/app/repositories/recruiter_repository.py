@@ -33,18 +33,22 @@ class MockRecruiterRepository(AbstractRecruiterRepository):
     """
 
     def __init__(self):
+        import datetime
+        now = datetime.datetime.now()
+        
+        # Générer des dates futures dynamiques pour éviter l'erreur de validation Pydantic "date dans le passé"
+        d1 = (now + datetime.timedelta(days=1)).strftime("%Y-%m-%dT09:00:00")
+        d2 = (now + datetime.timedelta(days=2)).strftime("%Y-%m-%dT14:00:00")
+        d3 = (now + datetime.timedelta(days=3)).strftime("%Y-%m-%dT10:00:00")
+        d4 = (now + datetime.timedelta(days=4)).strftime("%Y-%m-%dT09:00:00")
+        d5 = (now + datetime.timedelta(days=4)).strftime("%Y-%m-%dT14:00:00")
+        d6 = (now + datetime.timedelta(days=5)).strftime("%Y-%m-%dT10:00:00")
+
         # Base de données simulée des recruteurs
         self._recruiters_db = {
             "rec-001": {
                 "recruiter_city": "Casablanca",
-                "available_slots": [
-                    "2026-08-01T09:00:00",
-                    "2026-08-02T14:00:00",
-                    "2026-08-03T10:00:00",
-                    "2026-08-04T09:00:00",
-                    "2026-08-04T14:00:00",
-                    "2026-08-05T10:00:00",
-                ],
+                "available_slots": [d1, d2, d3, d4, d5, d6],
             }
         }
 

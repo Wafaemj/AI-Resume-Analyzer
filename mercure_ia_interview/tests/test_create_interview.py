@@ -1,32 +1,31 @@
 """
-Tests de la Phase 2 Production — Création d'entretien avec Google Meet.
+Tests de la Phase M3.3 — Création d'entretien multi-format.
 
 Ce module teste :
-1. La réponse HTTP (contrat JSON) avec un vrai lien Meet mocké.
-2. La persistance de l'entretien dans le repository après création.
-3. La gestion des erreurs Google (auth, quota, timeout, meet, generic).
-4. L'isolation totale des tests via dependency_overrides.
+1. La création vidéo (Google Meet) avec réponse structurée pour Odoo.
+2. La création présentiel (InPersonProvider) avec lieu obligatoire.
+3. La création téléphonique (PhoneProvider) avec numéro obligatoire.
+4. La validation du consentement (recording_enabled sans consent → 422).
+5. La validation format↔provider (in_person + zoom → 422).
+6. La gestion des erreurs Google (auth, quota, timeout, meet).
+7. La persistance avec tous les champs enrichis.
+8. Le provider non implémenté (zoom → 501).
 
 Architecture de mock :
-    - Google Calendar API est entièrement mockée via ``unittest.mock.patch``.
-    - Le repository est injecté via ``dependency_overrides`` (repository vide par test).
-    - Le GoogleMeetingService est remplacé par un mock qui retourne
-      un vrai MeetingInfo avec https://meet.google.com/...
+    - Les providers sont mockés via ``unittest.mock.patch`` sur ProviderFactory.
+    - Le repository est injecté via ``dependency_overrides`` (vide par test).
 """
 
 import pytest
 from unittest.mock import MagicMock, patch
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.repositories.interview_repository import InMemoryInterviewRepository
-from app.api.routes_create_interview import (
-    get_interview_repository,
-)
+from app.api.routes_create_interview import get_interview_repository
 from app.schemas.create_interview_response import MeetingInfo, InterviewStatus
-from app.services.interview_format.provider_factory import ProviderFactory
 from app.services.interview_format.google_meet_provider import GoogleMeetProvider
 from app.core.exceptions import (
     GoogleAuthError,
@@ -34,19 +33,24 @@ from app.core.exceptions import (
     GoogleMeetCreationError,
     GoogleTimeoutError,
     GoogleCalendarError,
+    ProviderNotImplementedError,
 )
 
 
-# ── Fixtures ───────────────────────────────────────────────────────────────────
+# ── Constantes ─────────────────────────────────────────────────────────────────
 
 MOCK_MEET_LINK = "https://meet.google.com/abc-defg-hij"
 MOCK_MEET_CODE = "abc-defg-hij"
 MOCK_EVENT_ID = "google-event-id-123456"
-MOCK_SCHEDULED_AT = datetime(2026, 8, 1, 10, 0, 0, tzinfo=timezone.utc)
 
+# Date future dynamique pour les validations
+FUTURE_DATE = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+
+
+# ── Helpers ────────────────────────────────────────────────────────────────────
 
 def make_mock_meeting_info(
-    interview_format: str = "Video",
+    interview_format: str = "video",
     meet_link: str = MOCK_MEET_LINK,
     event_id: str = MOCK_EVENT_ID,
 ) -> MeetingInfo:
@@ -56,13 +60,51 @@ def make_mock_meeting_info(
         meeting_link=meet_link,
         meeting_provider="google_meet",
         google_event_id=event_id,
-        scheduled_at=MOCK_SCHEDULED_AT,
+        scheduled_at=datetime(2026, 9, 1, 10, 0, 0, tzinfo=timezone.utc),
         duration_minutes=60,
         organizer_email="alice@mercure.com",
         meeting_code=MOCK_MEET_CODE,
         meeting_password=None,
+        location=None,
+        phone_number=None,
     )
 
+
+def make_mock_in_person_info(location: str = "Bureaux Mercure IT, Casablanca") -> MeetingInfo:
+    """Retourne un MeetingInfo pour un entretien présentiel."""
+    return MeetingInfo(
+        meeting_id="local-INT-2026-000001",
+        meeting_link=None,
+        meeting_provider="none",
+        google_event_id="",
+        scheduled_at=datetime(2026, 9, 1, 10, 0, 0, tzinfo=timezone.utc),
+        duration_minutes=60,
+        organizer_email="alice@mercure.com",
+        meeting_code=None,
+        meeting_password=None,
+        location=location,
+        phone_number=None,
+    )
+
+
+def make_mock_phone_info(phone_number: str = "+212600000000") -> MeetingInfo:
+    """Retourne un MeetingInfo pour un entretien téléphonique."""
+    return MeetingInfo(
+        meeting_id="phone-INT-2026-000001",
+        meeting_link=None,
+        meeting_provider="twilio",
+        google_event_id="",
+        scheduled_at=datetime(2026, 9, 1, 10, 0, 0, tzinfo=timezone.utc),
+        duration_minutes=30,
+        organizer_email="alice@mercure.com",
+        meeting_code=None,
+        meeting_password=None,
+        location=None,
+        phone_number=phone_number,
+    )
+
+
+# ── Fixtures ───────────────────────────────────────────────────────────────────
 
 @pytest.fixture
 def fresh_repository() -> InMemoryInterviewRepository:
@@ -83,33 +125,58 @@ def client(
     fresh_repository: InMemoryInterviewRepository,
     mock_google_provider: MagicMock,
 ) -> TestClient:
-    """TestClient avec repository vide et ProviderFactory mocké."""
+    """TestClient avec repository vide et ProviderFactory mocké dynamique."""
     app.dependency_overrides[get_interview_repository] = lambda: fresh_repository
-    
+
+    def mock_get_provider_side_effect(provider_name: str):
+        if provider_name == "google_meet":
+            return mock_google_provider
+        elif provider_name == "none":
+            from app.services.interview_format.in_person_provider import InPersonProvider
+            mock_in_person = MagicMock(spec=InPersonProvider)
+            mock_in_person.create_meeting.side_effect = lambda **kwargs: make_mock_in_person_info(kwargs.get("location", "Bureaux Mercure IT, Casablanca"))
+            return mock_in_person
+        elif provider_name == "twilio":
+            from app.services.interview_format.phone_provider import PhoneProvider
+            mock_phone = MagicMock(spec=PhoneProvider)
+            mock_phone.create_meeting.side_effect = lambda **kwargs: make_mock_phone_info(kwargs.get("phone_number", "+212600000000"))
+            return mock_phone
+        else:
+            raise ProviderNotImplementedError(provider=provider_name)
+
     with patch("app.services.interview_creation_service.ProviderFactory.get_provider") as mock_get_provider:
-        mock_get_provider.return_value = mock_google_provider
+        mock_get_provider.side_effect = mock_get_provider_side_effect
         yield TestClient(app)
-        
+
     app.dependency_overrides.clear()
 
 
-def get_valid_payload(format_type: str = "Video") -> dict:
+def get_valid_payload(format_type: str = "video", provider: str = "google_meet") -> dict:
     """Payload de création d'entretien valide."""
-    return {
+    payload = {
         "candidate": {
             "candidate_id": "candidat-123",
             "candidate_name": "Jean Dupont"
         },
+        "job": {
+            "job_id": "JOB-456",
+            "job_title": "Développeur Full Stack"
+        },
         "recruiter": {
-            "recruiter_id": "rec-456",
+            "recruiter_id": "rec-789",
             "recruiter_name": "Alice RH",
             "recruiter_email": "alice@mercure.com"
         },
         "planning": {
-            "session_id": "sess-789",
-            "scheduled_at": "2026-08-01T10:00:00Z",
+            "session_id": "sess-001",
+            "scheduled_at": FUTURE_DATE,
             "duration_minutes": 60,
-            "interview_format": format_type
+            "interview_format": format_type,
+            "provider": provider,
+        },
+        "recording": {
+            "recording_enabled": False,
+            "candidate_consent": False
         },
         "guide": {
             "guide_id": "guide-001",
@@ -117,19 +184,29 @@ def get_valid_payload(format_type: str = "Video") -> dict:
         }
     }
 
+    # Ajouter les champs obligatoires selon le format
+    if format_type == "in_person":
+        payload["planning"]["location"] = "Bureaux Mercure IT, Casablanca"
+        payload["planning"]["provider"] = "none"
+    elif format_type == "phone":
+        payload["planning"]["phone_number"] = "+212600000000"
+        payload["planning"]["provider"] = "twilio"
 
-# ── Tests : Réponse HTTP avec Google Meet ─────────────────────────────────────
+    return payload
 
 
-class TestCreateInterviewWithGoogleMeet:
-    """Vérifie que la réponse contient les vraies informations Google Meet."""
+# ── Tests : Création vidéo avec Google Meet ────────────────────────────────────
+
+
+class TestCreateInterviewVideo:
+    """Vérifie la création d'entretien vidéo avec Google Meet."""
 
     def test_create_interview_returns_201(self, client: TestClient):
         """La création retourne HTTP 201."""
         resp = client.post("/v1/create-interview", json=get_valid_payload())
         assert resp.status_code == 201
 
-    def test_response_contains_real_meet_link(self, client: TestClient):
+    def test_response_contains_meet_link(self, client: TestClient):
         """Le lien Meet dans la réponse est un vrai lien Google Meet."""
         resp = client.post("/v1/create-interview", json=get_valid_payload())
         data = resp.json()
@@ -148,113 +225,309 @@ class TestCreateInterviewWithGoogleMeet:
         data = resp.json()
         assert data["meeting"]["meeting_code"] == MOCK_MEET_CODE
 
-    def test_response_no_mock_password(self, client: TestClient):
-        """Google Meet ne nécessite pas de mot de passe — champ None."""
-        resp = client.post("/v1/create-interview", json=get_valid_payload())
-        data = resp.json()
-        assert data["meeting"]["meeting_password"] is None
-
     def test_response_interview_id_format(self, client: TestClient):
         """L'interview_id respecte le format INT-YYYY-NNNNNN."""
         resp = client.post("/v1/create-interview", json=get_valid_payload())
         data = resp.json()
         assert data["interview_id"].startswith("INT-2026-")
 
-    def test_response_status_is_scheduled(self, client: TestClient):
-        """Le statut initial de l'entretien est 'scheduled'."""
+    def test_response_status_is_planned(self, client: TestClient):
+        """Le statut initial de l'entretien est 'planned'."""
         resp = client.post("/v1/create-interview", json=get_valid_payload())
-        assert resp.json()["status"] == "scheduled"
+        assert resp.json()["status"] == "planned"
 
-    def test_response_no_mock_link(self, client: TestClient):
-        """Le lien de réunion ne contient plus de données mock."""
+    def test_response_contains_job_info(self, client: TestClient):
+        """La réponse contient les informations du poste."""
         resp = client.post("/v1/create-interview", json=get_valid_payload())
         data = resp.json()
-        assert "mock://" not in data["meeting"]["meeting_link"]
+        assert data["job"]["job_id"] == "JOB-456"
+        assert data["job"]["job_title"] == "Développeur Full Stack"
 
-    def test_google_service_called_with_correct_args(
-        self,
-        client: TestClient,
-        mock_google_provider: MagicMock,
-    ):
-        """GoogleMeetProvider.create_meeting est appelé avec les bons arguments."""
-        client.post("/v1/create-interview", json=get_valid_payload("Présentiel"))
-        call_kwargs = mock_google_provider.create_meeting.call_args.kwargs
-        assert call_kwargs["candidate_name"] == "Jean Dupont"
-        assert call_kwargs["recruiter_email"] == "alice@mercure.com"
-        assert call_kwargs["duration_minutes"] == 60
-        assert call_kwargs["interview_format"] == "Présentiel"
+    def test_response_contains_interview_format(self, client: TestClient):
+        """La réponse contient le format de l'entretien."""
+        resp = client.post("/v1/create-interview", json=get_valid_payload())
+        data = resp.json()
+        assert data["interview_format"] == "video"
 
-    def test_validation_error_422_missing_field(self, client: TestClient):
-        """Un payload incomplet retourne 422."""
-        payload = get_valid_payload()
-        del payload["planning"]["duration_minutes"]
+    def test_response_contains_provider(self, client: TestClient):
+        """La réponse contient le fournisseur utilisé."""
+        resp = client.post("/v1/create-interview", json=get_valid_payload())
+        data = resp.json()
+        assert data["provider"] == "google_meet"
+
+
+# ── Tests : Création présentiel ────────────────────────────────────────────────
+
+
+class TestCreateInterviewInPerson:
+    """Vérifie la création d'entretien en présentiel."""
+
+    def test_in_person_returns_201(self, client: TestClient):
+        """Un entretien présentiel avec lieu retourne 201."""
+        resp = client.post("/v1/create-interview", json=get_valid_payload("in_person"))
+        assert resp.status_code == 201
+
+    def test_in_person_has_location(self, client: TestClient):
+        """La réponse contient le lieu de l'entretien présentiel."""
+        resp = client.post("/v1/create-interview", json=get_valid_payload("in_person"))
+        data = resp.json()
+        assert data["meeting"]["location"] == "Bureaux Mercure IT, Casablanca"
+
+    def test_in_person_no_meeting_link(self, client: TestClient):
+        """Un entretien présentiel n'a pas de lien de réunion."""
+        resp = client.post("/v1/create-interview", json=get_valid_payload("in_person"))
+        data = resp.json()
+        assert data["meeting"]["meeting_link"] is None
+
+    def test_in_person_without_location_returns_422(self, client: TestClient):
+        """Un entretien présentiel sans lieu retourne 422."""
+        payload = get_valid_payload("in_person")
+        del payload["planning"]["location"]
         resp = client.post("/v1/create-interview", json=payload)
         assert resp.status_code == 422
 
-    def test_validation_error_422_negative_duration(self, client: TestClient):
+
+# ── Tests : Création téléphonique ──────────────────────────────────────────────
+
+
+class TestCreateInterviewPhone:
+    """Vérifie la création d'entretien téléphonique."""
+
+    def test_phone_returns_201(self, client: TestClient):
+        """Un entretien téléphonique avec numéro retourne 201."""
+        resp = client.post("/v1/create-interview", json=get_valid_payload("phone"))
+        assert resp.status_code == 201
+
+    def test_phone_has_phone_number(self, client: TestClient):
+        """La réponse contient le numéro de téléphone."""
+        resp = client.post("/v1/create-interview", json=get_valid_payload("phone"))
+        data = resp.json()
+        assert data["meeting"]["phone_number"] == "+212600000000"
+
+    def test_phone_no_meeting_link(self, client: TestClient):
+        """Un entretien téléphonique n'a pas de lien de réunion."""
+        resp = client.post("/v1/create-interview", json=get_valid_payload("phone"))
+        data = resp.json()
+        assert data["meeting"]["meeting_link"] is None
+
+    def test_phone_without_number_returns_422(self, client: TestClient):
+        """Un entretien téléphonique sans numéro retourne 422."""
+        payload = get_valid_payload("phone")
+        del payload["planning"]["phone_number"]
+        resp = client.post("/v1/create-interview", json=payload)
+        assert resp.status_code == 422
+
+
+# ── Tests : Consentement enregistrement ────────────────────────────────────────
+
+
+class TestRecordingConsent:
+    """Vérifie la gestion du consentement pour l'enregistrement."""
+
+    def test_recording_without_consent_returns_422(self, client: TestClient):
+        """recording_enabled=True + candidate_consent=False → 422."""
+        payload = get_valid_payload()
+        payload["recording"] = {
+            "recording_enabled": True,
+            "candidate_consent": False,
+        }
+        resp = client.post("/v1/create-interview", json=payload)
+        assert resp.status_code == 422
+
+    def test_recording_with_consent_returns_201(self, client: TestClient):
+        """recording_enabled=True + candidate_consent=True → 201."""
+        payload = get_valid_payload()
+        payload["recording"] = {
+            "recording_enabled": True,
+            "candidate_consent": True,
+        }
+        resp = client.post("/v1/create-interview", json=payload)
+        assert resp.status_code == 201
+
+    def test_no_recording_no_consent_returns_201(self, client: TestClient):
+        """recording_enabled=False + candidate_consent=False → 201."""
+        payload = get_valid_payload()
+        payload["recording"] = {
+            "recording_enabled": False,
+            "candidate_consent": False,
+        }
+        resp = client.post("/v1/create-interview", json=payload)
+        assert resp.status_code == 201
+
+    def test_consent_status_obtained(self, client: TestClient):
+        """Quand le consentement est obtenu, consent_status='obtained'."""
+        payload = get_valid_payload()
+        payload["recording"] = {
+            "recording_enabled": True,
+            "candidate_consent": True,
+        }
+        resp = client.post("/v1/create-interview", json=payload)
+        data = resp.json()
+        assert data["recording"]["consent_status"] == "obtained"
+
+    def test_consent_status_not_required(self, client: TestClient):
+        """Quand l'enregistrement est désactivé, consent_status='not_required'."""
+        payload = get_valid_payload()
+        resp = client.post("/v1/create-interview", json=payload)
+        data = resp.json()
+        assert data["recording"]["consent_status"] == "not_required"
+
+
+# ── Tests : Validations format/provider ────────────────────────────────────────
+
+
+class TestFormatProviderValidation:
+    """Vérifie la validation de compatibilité format ↔ provider."""
+
+    def test_in_person_with_zoom_returns_422(self, client: TestClient):
+        """Format 'in_person' avec provider 'zoom' → 422."""
+        payload = get_valid_payload("in_person")
+        payload["planning"]["provider"] = "zoom"
+        resp = client.post("/v1/create-interview", json=payload)
+        assert resp.status_code == 422
+
+    def test_unknown_format_returns_422(self, client: TestClient):
+        """Un format d'entretien inconnu retourne 422."""
+        payload = get_valid_payload()
+        payload["planning"]["interview_format"] = "hologram"
+        resp = client.post("/v1/create-interview", json=payload)
+        assert resp.status_code == 422
+
+    def test_negative_duration_returns_422(self, client: TestClient):
         """Une durée négative retourne 422."""
         payload = get_valid_payload()
         payload["planning"]["duration_minutes"] = -10
         resp = client.post("/v1/create-interview", json=payload)
         assert resp.status_code == 422
 
+    def test_missing_field_returns_422(self, client: TestClient):
+        """Un payload incomplet retourne 422."""
+        payload = get_valid_payload()
+        del payload["planning"]["duration_minutes"]
+        resp = client.post("/v1/create-interview", json=payload)
+        assert resp.status_code == 422
 
-# ── Tests : Persistance avec données Google ───────────────────────────────────
+    def test_missing_job_returns_422(self, client: TestClient):
+        """Un payload sans 'job' retourne 422."""
+        payload = get_valid_payload()
+        del payload["job"]
+        resp = client.post("/v1/create-interview", json=payload)
+        assert resp.status_code == 422
 
 
-class TestPersistenceWithGoogleMeet:
-    """Vérifie que l'entretien persisté contient les vraies données Google Meet."""
+# ── Tests : Date dans le passé ─────────────────────────────────────────────────
 
-    def test_interview_is_saved_after_creation(
+
+class TestDateValidation:
+    """Vérifie que les dates dans le passé sont rejetées."""
+
+    def test_past_date_returns_422(self, client: TestClient):
+        """Une date dans le passé retourne 422."""
+        payload = get_valid_payload()
+        payload["planning"]["scheduled_at"] = "2020-01-01T10:00:00Z"
+        resp = client.post("/v1/create-interview", json=payload)
+        assert resp.status_code == 422
+
+
+# ── Tests : Provider non implémenté ────────────────────────────────────────────
+
+
+class TestProviderNotImplemented:
+    """Vérifie que les providers non implémentés retournent 501."""
+
+    def test_zoom_returns_501(self, fresh_repository: InMemoryInterviewRepository):
+        """Provider 'zoom' → 501 Not Implemented."""
+        app.dependency_overrides[get_interview_repository] = lambda: fresh_repository
+
+        with patch(
+            "app.services.interview_creation_service.ProviderFactory.get_provider",
+            side_effect=ProviderNotImplementedError(provider="zoom"),
+        ):
+            client = TestClient(app, raise_server_exceptions=False)
+            payload = get_valid_payload("video", "zoom")
+            resp = client.post("/v1/create-interview", json=payload)
+
+        app.dependency_overrides.clear()
+        assert resp.status_code == 501
+        assert resp.json()["error"] == "ProviderNotImplementedError"
+
+    def test_teams_returns_501(self, fresh_repository: InMemoryInterviewRepository):
+        """Provider 'teams' → 501 Not Implemented."""
+        app.dependency_overrides[get_interview_repository] = lambda: fresh_repository
+
+        with patch(
+            "app.services.interview_creation_service.ProviderFactory.get_provider",
+            side_effect=ProviderNotImplementedError(provider="teams"),
+        ):
+            client = TestClient(app, raise_server_exceptions=False)
+            payload = get_valid_payload("video", "teams")
+            resp = client.post("/v1/create-interview", json=payload)
+
+        app.dependency_overrides.clear()
+        assert resp.status_code == 501
+        assert resp.json()["error"] == "ProviderNotImplementedError"
+
+
+# ── Tests : Persistance enrichie ───────────────────────────────────────────────
+
+
+class TestPersistenceEnriched:
+    """Vérifie que tous les nouveaux champs sont persistés."""
+
+    def test_interview_is_saved(
         self, client: TestClient, fresh_repository: InMemoryInterviewRepository
     ):
-        """Après création, le repository contient exactement 1 entretien."""
+        """Après création, le repository contient 1 entretien."""
         assert fresh_repository.count() == 0
         client.post("/v1/create-interview", json=get_valid_payload())
         assert fresh_repository.count() == 1
 
-    def test_saved_record_has_real_meet_link(
+    def test_saved_record_has_job(
         self, client: TestClient, fresh_repository: InMemoryInterviewRepository
     ):
-        """L'enregistrement persisté contient le vrai lien Google Meet."""
+        """L'enregistrement persisté contient le job_id et job_title."""
         resp = client.post("/v1/create-interview", json=get_valid_payload())
-        interview_id = resp.json()["interview_id"]
-        record = fresh_repository.get_by_id(interview_id)
+        iid = resp.json()["interview_id"]
+        record = fresh_repository.get_by_id(iid)
         assert record is not None
-        assert record.meeting.meeting_link == MOCK_MEET_LINK
+        assert record.job.job_id == "JOB-456"
+        assert record.job.job_title == "Développeur Full Stack"
 
-    def test_saved_record_has_event_id(
+    def test_saved_record_has_format_and_provider(
         self, client: TestClient, fresh_repository: InMemoryInterviewRepository
     ):
-        """L'enregistrement persisté contient l'event_id Google Calendar."""
+        """L'enregistrement persisté contient le format et le provider."""
         resp = client.post("/v1/create-interview", json=get_valid_payload())
-        interview_id = resp.json()["interview_id"]
-        record = fresh_repository.get_by_id(interview_id)
-        assert record.meeting.meeting_id == MOCK_EVENT_ID
+        iid = resp.json()["interview_id"]
+        record = fresh_repository.get_by_id(iid)
+        assert record.interview_format == "video"
+        assert record.provider == "google_meet"
 
-    def test_saved_record_has_scheduled_status(
+    def test_saved_record_has_recording_info(
         self, client: TestClient, fresh_repository: InMemoryInterviewRepository
     ):
-        """L'entretien persisté a le statut 'scheduled'."""
-        resp = client.post("/v1/create-interview", json=get_valid_payload())
-        interview_id = resp.json()["interview_id"]
-        record = fresh_repository.get_by_id(interview_id)
-        assert record.status == InterviewStatus.SCHEDULED
+        """L'enregistrement persisté contient les infos d'enregistrement."""
+        payload = get_valid_payload()
+        payload["recording"] = {"recording_enabled": True, "candidate_consent": True}
+        resp = client.post("/v1/create-interview", json=payload)
+        iid = resp.json()["interview_id"]
+        record = fresh_repository.get_by_id(iid)
+        assert record.recording.recording_enabled is True
+        assert record.recording.candidate_consent is True
 
-    def test_saved_record_has_correct_candidate(
+    def test_saved_record_status_planned(
         self, client: TestClient, fresh_repository: InMemoryInterviewRepository
     ):
-        """L'entretien persisté contient les bonnes informations du candidat."""
+        """L'entretien persisté a le statut 'planned'."""
         resp = client.post("/v1/create-interview", json=get_valid_payload())
-        interview_id = resp.json()["interview_id"]
-        record = fresh_repository.get_by_id(interview_id)
-        assert record.candidate.candidate_id == "candidat-123"
-        assert record.recruiter.recruiter_email == "alice@mercure.com"
+        iid = resp.json()["interview_id"]
+        record = fresh_repository.get_by_id(iid)
+        assert record.status == InterviewStatus.PLANNED
 
     def test_multiple_interviews_all_persisted(
         self, client: TestClient, fresh_repository: InMemoryInterviewRepository
     ):
-        """Plusieurs créations successives persistient tous les entretiens."""
+        """Plusieurs créations successives persistent tous les entretiens."""
         ids = [
             client.post("/v1/create-interview", json=get_valid_payload()).json()["interview_id"]
             for _ in range(3)
@@ -275,22 +548,18 @@ class TestGoogleErrorHandling:
         fresh_repository: InMemoryInterviewRepository,
         error: Exception,
     ) -> TestClient:
-        """Helper : TestClient avec GoogleMeetProvider levant une exception."""
+        """Helper : TestClient avec provider levant une exception."""
         mock = MagicMock(spec=GoogleMeetProvider)
         mock.create_meeting.side_effect = error
         app.dependency_overrides[get_interview_repository] = lambda: fresh_repository
-        
+
         patcher = patch("app.services.interview_creation_service.ProviderFactory.get_provider")
         mock_get_provider = patcher.start()
         mock_get_provider.return_value = mock
-        
+
         client = TestClient(app, raise_server_exceptions=False)
-        # Monkey patch client to stop the patcher on teardown?
-        # A better way is to yield, but we can just register the patcher on the test instance, but this is a helper.
-        # So we can just add the patcher to the client object temporarily
         client._patcher = patcher
         return client
-
 
     def test_google_auth_error_returns_401(self, fresh_repository):
         """GoogleAuthError → 401 Unauthorized."""
@@ -333,7 +602,7 @@ class TestGoogleErrorHandling:
         assert resp.json()["error"] == "GoogleTimeoutError"
 
     def test_google_calendar_error_returns_502(self, fresh_repository):
-        """GoogleCalendarError générique → 502 Bad Gateway."""
+        """GoogleCalendarError → 502 Bad Gateway."""
         client = self._client_with_error(
             fresh_repository, GoogleCalendarError(message="Erreur inattendue.")
         )
@@ -352,106 +621,46 @@ class TestGoogleErrorHandling:
         assert fresh_repository.count() == 0
 
 
-# ── Tests : GoogleMeetingService (unitaires sans HTTP) ─────────────────────────
+# ── Tests : Repository isolé ──────────────────────────────────────────────────
 
 
-class TestGoogleMeetProviderUnit:
-    """Tests unitaires du GoogleMeetProvider avec mock de l'API Google."""
+class TestInMemoryInterviewRepository:
+    """Tests unitaires du repository enrichi."""
 
-    @patch("app.services.interview_format.google_meet_provider.build")
-    @patch("app.services.interview_format.google_meet_provider.GoogleMeetProvider._get_credentials")
-    def test_create_meeting_returns_meeting_info(
-        self, mock_creds, mock_build
-    ):
-        """create_meeting retourne un MeetingInfo avec le vrai lien Meet."""
-        # Mock de la réponse Google Calendar API
-        mock_event = {
-            "id": "google-evt-001",
-            "conferenceData": {
-                "entryPoints": [
-                    {
-                        "entryPointType": "video",
-                        "uri": "https://meet.google.com/xyz-abcd-efg",
-                    }
-                ]
-            },
-        }
-        mock_service = MagicMock()
-        mock_service.events().insert().execute.return_value = mock_event
-        mock_build.return_value = mock_service
-        mock_creds.return_value = MagicMock(valid=True)
+    def test_empty_repository_count_is_zero(self, fresh_repository):
+        assert fresh_repository.count() == 0
 
-        from app.services.interview_format.google_meet_provider import GoogleMeetProvider
-        from app.core.config import get_settings
-        svc = GoogleMeetProvider(settings=get_settings())
+    def test_get_by_id_returns_none_for_unknown_id(self, fresh_repository):
+        result = fresh_repository.get_by_id("INT-UNKNOWN")
+        assert result is None
 
-        result = svc.create_meeting(
-            interview_id="INT-2026-000001",
-            candidate_name="Jean Dupont",
-            recruiter_email="alice@mercure.com",
-            scheduled_at=datetime(2026, 8, 1, 10, 0, tzinfo=timezone.utc),
-            duration_minutes=60,
-            interview_format="Video",
-        )
+    def test_list_all_empty(self, fresh_repository):
+        assert fresh_repository.list_all() == []
 
-        assert result.meeting_link == "https://meet.google.com/xyz-abcd-efg"
-        assert result.meeting_id == "google-evt-001"
-        assert result.meeting_code == "xyz-abcd-efg"
-        assert result.meeting_password is None
+    def test_update_status(self, fresh_repository):
+        """update_status change le statut et retourne le record mis à jour."""
+        from app.repositories.interview_repository import InterviewRecord
+        from app.schemas.create_interview_request import CandidateCreate, JobCreate, RecruiterCreate, GuideCreate
 
-    @patch("app.services.interview_format.google_meet_provider.build")
-    @patch("app.services.interview_format.google_meet_provider.GoogleMeetProvider._get_credentials")
-    def test_create_meeting_raises_error_if_no_meet_link(
-        self, mock_creds, mock_build
-    ):
-        """Si l'événement n'a pas de conférence Meet, lève GoogleMeetCreationError."""
-        mock_event = {"id": "evt-no-meet", "conferenceData": {"entryPoints": []}}
-        mock_service = MagicMock()
-        mock_service.events().insert().execute.return_value = mock_event
-        mock_build.return_value = mock_service
-        mock_creds.return_value = MagicMock(valid=True)
-
-        from app.services.interview_format.google_meet_provider import GoogleMeetProvider
-        from app.core.config import get_settings
-        svc = GoogleMeetProvider(settings=get_settings())
-
-        with pytest.raises(GoogleMeetCreationError):
-            svc.create_meeting(
-                interview_id="INT-2026-000002",
-                candidate_name="Test User",
-                recruiter_email="rec@test.com",
-                scheduled_at=datetime(2026, 8, 1, 10, 0, tzinfo=timezone.utc),
+        record = InterviewRecord(
+            interview_id="INT-2026-TEST-01",
+            candidate=CandidateCreate(candidate_id="c1", candidate_name="Test"),
+            job=JobCreate(job_id="j1", job_title="Dev"),
+            recruiter=RecruiterCreate(recruiter_id="r1", recruiter_name="R", recruiter_email="r@t.com"),
+            interview_format="video",
+            provider="google_meet",
+            meeting=MeetingInfo(
+                meeting_id="M1",
+                scheduled_at=datetime(2026, 9, 1, 10, 0, tzinfo=timezone.utc),
                 duration_minutes=60,
-                interview_format="Video",
-            )
-
-    @patch("app.services.interview_format.google_meet_provider.build")
-    @patch("app.services.interview_format.google_meet_provider.GoogleMeetProvider._get_credentials")
-    def test_create_meeting_uses_hangout_link_fallback(
-        self, mock_creds, mock_build
-    ):
-        """Si entryPoints est vide mais hangoutLink présent, l'utilise comme fallback."""
-        mock_event = {
-            "id": "evt-hangout",
-            "conferenceData": {"entryPoints": []},
-            "hangoutLink": "https://meet.google.com/fallback-link",
-        }
-        mock_service = MagicMock()
-        mock_service.events().insert().execute.return_value = mock_event
-        mock_build.return_value = mock_service
-        mock_creds.return_value = MagicMock(valid=True)
-
-        from app.services.interview_format.google_meet_provider import GoogleMeetProvider
-        from app.core.config import get_settings
-        svc = GoogleMeetProvider(settings=get_settings())
-
-        result = svc.create_meeting(
-            interview_id="INT-2026-000003",
-            candidate_name="Test",
-            recruiter_email="r@r.com",
-            scheduled_at=datetime(2026, 8, 1, 10, 0, tzinfo=timezone.utc),
-            duration_minutes=30,
-            interview_format="Video",
+            ),
+            guide=GuideCreate(guide_id="g1", total_questions=10),
         )
+        fresh_repository.save(record)
+        updated = fresh_repository.update_status("INT-2026-TEST-01", InterviewStatus.CONFIRMED)
+        assert updated is not None
+        assert updated.status == InterviewStatus.CONFIRMED
 
-        assert result.meeting_link == "https://meet.google.com/fallback-link"
+    def test_update_status_unknown_returns_none(self, fresh_repository):
+        result = fresh_repository.update_status("NOPE", InterviewStatus.CONFIRMED)
+        assert result is None

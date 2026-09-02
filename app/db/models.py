@@ -144,6 +144,7 @@ class JobOfferRecord(Base):
     offre_longue: Mapped[str | None] = mapped_column(Text, nullable=True)
     offre_courte: Mapped[str | None] = mapped_column(Text, nullable=True)
     post_linkedin: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tweet: Mapped[str | None] = mapped_column(Text, nullable=True)
     version_arabe: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # ── Tracking & Publishing ─────────────────────────────────────────────────

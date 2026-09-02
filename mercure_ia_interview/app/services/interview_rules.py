@@ -32,13 +32,9 @@ class InterviewFormat(str, Enum):
     géolocalisation du candidat et du recruteur.
 
     Values:
-        ONSITE: Entretien en présentiel. Recommandé si même ville.
+        IN_PERSON: Entretien en présentiel. Recommandé si même ville.
         VIDEO: Entretien en visioconférence. Recommandé si villes différentes.
-        PHONE: Entretien téléphonique. Réservé à une phase ultérieure (Phase 2).
-
-    Note:
-        PHONE est déclaré ici pour anticiper l'extension (Phase 2 — Twilio).
-        Il ne doit pas encore être assigné par le planificateur Phase 1.
+        PHONE: Entretien téléphonique.
 
     Example:
         >>> fmt = InterviewFormat.VIDEO
@@ -46,9 +42,56 @@ class InterviewFormat(str, Enum):
         'video'
     """
 
-    ONSITE = "onsite"
+    IN_PERSON = "in_person"
     VIDEO = "video"
-    PHONE = "phone"  # Phase 2 — Twilio (non utilisé en Phase 1)
+    PHONE = "phone"
+
+    # Alias de compatibilité ascendante (planificateur Phase 1 utilise "onsite")
+    ONSITE = "onsite"
+
+
+class InterviewProvider(str, Enum):
+    """Fournisseurs de réunion supportés par le système.
+
+    Values:
+        GOOGLE_MEET: Google Calendar + Meet intégré (implémenté).
+        ZOOM: Zoom Video (stub — à intégrer).
+        TEAMS: Microsoft Teams via MS Graph (stub — à intégrer).
+        TWILIO: Twilio pour entretiens téléphoniques (stub — à intégrer).
+        NONE: Aucun fournisseur externe (présentiel).
+
+    Example:
+        >>> p = InterviewProvider.GOOGLE_MEET
+        >>> print(p.value)
+        'google_meet'
+    """
+
+    GOOGLE_MEET = "google_meet"
+    ZOOM = "zoom"
+    TEAMS = "teams"
+    TWILIO = "twilio"
+    NONE = "none"
+
+
+# Mapping format → providers autorisés.
+# Un entretien présentiel ne peut pas utiliser Zoom, etc.
+VALID_FORMAT_PROVIDERS: dict[str, list[str]] = {
+    InterviewFormat.VIDEO.value: [
+        InterviewProvider.GOOGLE_MEET.value,
+        InterviewProvider.ZOOM.value,
+        InterviewProvider.TEAMS.value,
+    ],
+    InterviewFormat.PHONE.value: [
+        InterviewProvider.TWILIO.value,
+    ],
+    InterviewFormat.IN_PERSON.value: [
+        InterviewProvider.NONE.value,
+    ],
+    # Compatibilité ascendante pour "onsite"
+    InterviewFormat.ONSITE.value: [
+        InterviewProvider.NONE.value,
+    ],
+}
 
 
 class ExperienceLevel(str, Enum):

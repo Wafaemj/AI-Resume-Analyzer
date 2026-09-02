@@ -373,3 +373,118 @@ class GoogleTimeoutError(GoogleCalendarError):
             message=message or self.default_message,
             detail={"timeout_seconds": timeout_seconds} if timeout_seconds else None,
         )
+
+
+# ── Exceptions de validation entretien ─────────────────────────────────────────
+
+
+class ConsentRequiredError(MercureInterviewBaseException):
+    """Levée lorsqu'un enregistrement est activé sans consentement du candidat.
+
+    Le consentement ne doit jamais être considéré comme implicite.
+    L'API doit empêcher toute tentative d'enregistrement sans consentement explicite.
+
+    Attributes:
+        status_code: 422 — Entité non processable.
+
+    Example:
+        raise ConsentRequiredError()
+    """
+
+    status_code: int = 422
+    default_message: str = (
+        "L'enregistrement de l'entretien est activé mais le consentement "
+        "du candidat n'a pas été obtenu. Le consentement explicite est obligatoire."
+    )
+
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(message=message)
+
+
+class InvalidInterviewFormatError(MercureInterviewBaseException):
+    """Levée lorsque le format et le fournisseur d'entretien sont incompatibles.
+
+    Exemples d'incompatibilité :
+    - format=in_person avec provider=zoom
+    - format=phone avec provider=google_meet
+
+    Attributes:
+        status_code: 422 — Entité non processable.
+
+    Example:
+        raise InvalidInterviewFormatError(
+            interview_format="in_person", provider="zoom"
+        )
+    """
+
+    status_code: int = 422
+    default_message: str = "Le format d'entretien et le fournisseur sont incompatibles."
+
+    def __init__(
+        self,
+        interview_format: str | None = None,
+        provider: str | None = None,
+        message: str | None = None,
+    ) -> None:
+        super().__init__(
+            message=message
+            or (
+                f"Le format '{interview_format}' est incompatible avec "
+                f"le fournisseur '{provider}'."
+            ),
+            detail={
+                "interview_format": interview_format,
+                "provider": provider,
+            },
+        )
+
+
+class InterviewDateInPastError(MercureInterviewBaseException):
+    """Levée lorsque la date d'un entretien est dans le passé.
+
+    Attributes:
+        status_code: 422 — Entité non processable.
+
+    Example:
+        raise InterviewDateInPastError(scheduled_at="2020-01-01T10:00:00Z")
+    """
+
+    status_code: int = 422
+    default_message: str = "La date de l'entretien ne peut pas être dans le passé."
+
+    def __init__(
+        self,
+        scheduled_at: str | None = None,
+        message: str | None = None,
+    ) -> None:
+        super().__init__(
+            message=message or self.default_message,
+            detail={"scheduled_at": scheduled_at} if scheduled_at else None,
+        )
+
+
+class ProviderNotImplementedError(MercureInterviewBaseException):
+    """Levée lorsqu'un fournisseur de réunion n'est pas encore intégré.
+
+    Attributes:
+        status_code: 501 — Not Implemented.
+
+    Example:
+        raise ProviderNotImplementedError(provider="zoom")
+    """
+
+    status_code: int = 501
+    default_message: str = "Ce fournisseur de réunion n'est pas encore implémenté."
+
+    def __init__(
+        self,
+        provider: str | None = None,
+        message: str | None = None,
+    ) -> None:
+        super().__init__(
+            message=message
+            or f"Le fournisseur '{provider}' n'est pas encore implémenté. "
+            "Intégration prévue dans une version ultérieure.",
+            detail={"provider": provider, "status": "non implémenté"},
+        )
+
